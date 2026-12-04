@@ -295,7 +295,10 @@ test('calculateBillableKm enforces 1.5 km band pricing boundaries', () => {
   assert.equal(feeRes.deliveryFee, 20);
 });
 
-import { buildGoogleMapsDirectionsUrl } from './locationService.ts';
+import {
+  buildGoogleMapsDirectionsUrl,
+  filterStoresByCustomerLocation,
+} from './locationService.ts';
 
 test('buildGoogleMapsDirectionsUrl validates coordinates and formats Google Maps directions URL', () => {
   assert.equal(
@@ -306,4 +309,58 @@ test('buildGoogleMapsDirectionsUrl validates coordinates and formats Google Maps
   assert.equal(buildGoogleMapsDirectionsUrl(95, 31.3785), null);
   assert.equal(buildGoogleMapsDirectionsUrl(31.04, 200), null);
   assert.equal(buildGoogleMapsDirectionsUrl(0, 0), null);
+});
+
+test('filterStoresByCustomerLocation shows area stores automatically, supports optional radius, and sorts strictly nearest when requested', () => {
+  const customerCoords = { lat: 31.0409, lng: 31.3785 };
+  const farInSameArea = makeMerchant({
+    id: 'bayda-far',
+    areaId: 'area-bayda',
+    rating: 4.9,
+    coordinates: { lat: 31.095, lng: 31.3785 }, // ~6 km away in same area
+  });
+  const nearInSameArea = makeMerchant({
+    id: 'bayda-near',
+    areaId: 'area-bayda',
+    rating: 4.2,
+    coordinates: { lat: 31.049, lng: 31.3785 }, // ~0.9 km away in same area
+  });
+  const otherArea = makeMerchant({
+    id: 'other-area',
+    areaId: 'area-other',
+    coordinates: { lat: 31.042, lng: 31.3785 },
+  });
+
+  // Without optional radius, all stores in customer's area appear automatically
+  const autoArea = filterStoresByCustomerLocation(
+    [farInSameArea, nearInSameArea, otherArea],
+    customerCoords,
+    { areaId: 'area-bayda' }
+  );
+  assert.deepEqual(
+    autoArea.map((s) => s.merchant.id),
+    ['bayda-far', 'bayda-near']
+  );
+
+  // Tapping "Nearest" sorts strictly nearest to farthest
+  const nearestFirst = filterStoresByCustomerLocation(
+    [farInSameArea, nearInSameArea, otherArea],
+    customerCoords,
+    { areaId: 'area-bayda', strictNearest: true }
+  );
+  assert.deepEqual(
+    nearestFirst.map((s) => s.merchant.id),
+    ['bayda-near', 'bayda-far']
+  );
+
+  // Optional kilometer filter restricts by radius when enabled
+  const within2Km = filterStoresByCustomerLocation(
+    [farInSameArea, nearInSameArea, otherArea],
+    customerCoords,
+    { areaId: 'area-bayda', optionalRadiusKm: 2, strictNearest: true }
+  );
+  assert.deepEqual(
+    within2Km.map((s) => s.merchant.id),
+    ['other-area', 'bayda-near']
+  );
 });

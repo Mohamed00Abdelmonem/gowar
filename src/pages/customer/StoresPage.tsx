@@ -3,9 +3,11 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  Compass,
   List,
   Map as MapIcon,
   MapPin,
+  Navigation,
   Search,
   Store as StoreIcon,
   X,
@@ -20,7 +22,7 @@ import { RadiusControl } from '../../components/location/RadiusControl';
 import { NearbyStoresMap } from '../../components/location/NearbyStoresMap';
 import {
   evaluateCoverageSupport,
-  filterNearbyStores,
+  filterStoresByCustomerLocation,
   formatDistanceShort,
   type NearbySortMode,
 } from '../../services/locationService';
@@ -29,13 +31,7 @@ import { formatEGP } from '../../utils/i18n';
 const QUICK_TERMS_AR = ['لبن', 'بيض', 'جبنة', 'أرز', 'عيش', 'زيت', 'شيبسي', 'مناديل'];
 const QUICK_TERMS_EN = ['Milk', 'Eggs', 'Cheese', 'Rice', 'Bread', 'Oil', 'Chips', 'Detergent'];
 
-type SimpleFilter =
-  | 'nearest'
-  | 'open_now'
-  | 'lowest_fee'
-  | 'supermarket'
-  | 'grocery'
-  | 'kiosk';
+type SimpleFilter = 'nearest' | 'open_now' | 'lowest_fee';
 
 export const StoresPage: React.FC = () => {
   const {
@@ -66,6 +62,9 @@ export const StoresPage: React.FC = () => {
   const deferredQuery = useDeferredValue(query);
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
   const [activeFilter, setActiveFilter] = useState<SimpleFilter>('nearest');
+  const [sortByNearest, setSortByNearest] = useState(false);
+  const [useRadiusFilter, setUseRadiusFilter] = useState(false);
+  const [showRadiusSetting, setShowRadiusSetting] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [locationModalOpen, setLocationModalOpen] = useState(false);
 
@@ -73,24 +72,19 @@ export const StoresPage: React.FC = () => {
 
   const storesInRadius = useMemo(
     () =>
-      filterNearbyStores(
-        merchants,
-        customerLocation,
-        customerLocation.searchRadiusKm,
-        sortMode
-      ),
-    [merchants, customerLocation, sortMode]
+      filterStoresByCustomerLocation(merchants, customerLocation, {
+        areaId: customerLocation.areaId,
+        optionalRadiusKm: useRadiusFilter ? customerLocation.searchRadiusKm : null,
+        sortMode,
+        strictNearest: sortByNearest,
+      }),
+    [merchants, customerLocation, useRadiusFilter, sortMode, sortByNearest]
   );
 
   const filteredStores = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();
     return storesInRadius.filter(({ merchant: m }) => {
       if (activeFilter === 'open_now' && !m.isOpen) return false;
-      if (activeFilter === 'supermarket' && m.type !== 'supermarket') return false;
-      if (activeFilter === 'grocery' && m.type !== 'grocery' && m.type !== 'mini_market') {
-        return false;
-      }
-      if (activeFilter === 'kiosk' && m.type !== 'kiosk') return false;
       if (selectedCategory !== 'all' && !m.categoryIds.includes(selectedCategory)) return false;
 
       if (!q) return true;
@@ -153,9 +147,6 @@ export const StoresPage: React.FC = () => {
     { id: 'nearest', label: t('الأقرب ليك', 'Nearest') },
     { id: 'open_now', label: t('مفتوح دلوقتي', 'Open Now') },
     { id: 'lowest_fee', label: t('أقل رسوم توصيل', 'Lowest Delivery Fee') },
-    { id: 'supermarket', label: t('سوبر ماركت', 'Supermarkets') },
-    { id: 'grocery', label: t('بقالة', 'Grocery Stores') },
-    { id: 'kiosk', label: t('أكشاك', 'Kiosks') },
   ];
 
   const expandedTargetKm =
@@ -265,27 +256,70 @@ export const StoresPage: React.FC = () => {
           ))}
         </div>
 
-        {/* Simple Filter Chips */}
-        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#EAE6E1]">
-          {filterChips.map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              onClick={() => setActiveFilter(chip.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors min-h-[38px] ${
-                activeFilter === chip.id
-                  ? 'bg-[#1B8E53] text-white border-[#1B8E53]'
-                  : 'bg-[#FAF9F7] text-[#1C1917] border-[#EAE6E1] hover:border-[#1B8E53]'
-              }`}
-            >
-              {chip.label}
-            </button>
-          ))}
+        {/* Simple Filter Chips + Optional Distance Setting */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#EAE6E1]">
+          <div className="flex flex-wrap items-center gap-2">
+            {filterChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => {
+                  setActiveFilter(chip.id);
+                  if (chip.id === 'nearest') {
+                    setSortByNearest(true);
+                  }
+                }}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors min-h-[38px] ${
+                  activeFilter === chip.id
+                    ? 'bg-[#1B8E53] text-white border-[#1B8E53]'
+                    : 'bg-[#FAF9F7] text-[#1C1917] border-[#EAE6E1] hover:border-[#1B8E53]'
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (showRadiusSetting) {
+                setShowRadiusSetting(false);
+              } else {
+                setUseRadiusFilter(true);
+                setShowRadiusSetting(true);
+              }
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors min-h-[38px] ${
+              useRadiusFilter
+                ? 'bg-[#E6F5EC] text-[#1B8E53] border-[#C2E7D2]'
+                : 'bg-[#FAF9F7] text-[#6E6A66] border-[#EAE6E1] hover:border-[#1B8E53]'
+            }`}
+          >
+            <Compass className="w-3.5 h-3.5" />
+            <span>{t('نطاق المسافة (اختياري)', 'Distance Filter (Optional)')}</span>
+          </button>
         </div>
       </div>
 
-      {/* Customer Search Radius Control */}
-      <RadiusControl matchingCount={filteredStores.length} />
+      {/* Optional Customer Search Radius Control (hidden from main view by default) */}
+      {showRadiusSetting && (
+        <div className="space-y-2">
+          <RadiusControl matchingCount={filteredStores.length} />
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                setUseRadiusFilter(false);
+                setShowRadiusSetting(false);
+              }}
+              className="text-xs font-bold text-[#6E6A66] hover:text-[#1C1917] underline"
+            >
+              {t('إلغاء فلتر المسافة وعرض كل محلات المنطقة', 'Disable distance filter & show all area stores')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Map View */}
       {viewMode === 'map' && <NearbyStoresMap stores={filteredStores} />}
@@ -383,13 +417,27 @@ export const StoresPage: React.FC = () => {
 
       {/* Stores Directory */}
       <section className="space-y-3.5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-extrabold text-[#1C1917]">
             {t('المحلات المتاحة', 'Available Stores')} ({filteredStores.length})
           </h2>
-          <span className="text-[11px] text-[#6E6A66]">
-            {t('المسافات محسوبة بشكل تقريبي من موقعك', 'Distances are approximate straight-line')}
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSortByNearest((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition-colors ${
+                sortByNearest
+                  ? 'bg-[#1B8E53] text-white border-[#1B8E53]'
+                  : 'bg-white text-[#1C1917] border-[#EAE6E1] hover:border-[#1B8E53]'
+              }`}
+            >
+              <Navigation className="w-3.5 h-3.5" />
+              <span>{t('الأقرب', 'Nearest')}</span>
+            </button>
+            <span className="text-[11px] text-[#6E6A66] hidden sm:inline">
+              {t('المسافات محسوبة بشكل تقريبي من موقعك', 'Distances are approximate straight-line')}
+            </span>
+          </div>
         </div>
 
         {filteredStores.length === 0 ? (
