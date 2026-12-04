@@ -3,22 +3,20 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
-  Compass,
   MapPin,
-  Navigation,
   Search,
-  ShoppingBasket,
   Store as StoreIcon,
   Tag,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { StoreCard } from '../../components/common/StoreCard';
 import { ProductCard } from '../../components/common/ProductCard';
+import { CategoryIcon } from '../../components/common/CategoryIcon';
 import { EmptyState } from '../../components/common/EmptyState';
 import { LocationPickerModal } from '../../components/location/LocationPickerModal';
 import { RadiusControl } from '../../components/location/RadiusControl';
 import { PromoBannerCarousel } from '../../components/promotions/PromoBannerCarousel';
-import { filterStoresByCustomerLocation } from '../../services/locationService';
+import { filterNearbyStores } from '../../services/locationService';
 import promoBannerImg from '../../assets/promo-banner.jpg';
 
 const SEARCH_SUGGESTIONS_AR = ['لبن', 'بيض', 'جبنة', 'أرز', 'عيش', 'زيت', 'شيبسي', 'مناديل'];
@@ -31,13 +29,11 @@ export const CustomerHomePage: React.FC = () => {
     merchants,
     products,
     customerLocation,
+    setSearchRadiusKm,
   } = useApp();
 
   const [homeSearch, setHomeSearch] = useState('');
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
-  const [sortByNearest, setSortByNearest] = useState(false);
-  const [useRadiusFilter, setUseRadiusFilter] = useState(false);
-  const [showRadiusSetting, setShowRadiusSetting] = useState(false);
   const navigate = useNavigate();
 
   const approvedMerchants = useMemo(
@@ -45,15 +41,16 @@ export const CustomerHomePage: React.FC = () => {
     [merchants]
   );
 
-  // Automatically show stores based on the customer's selected location; optional kilometer filter or Nearest sort
+  // Nearby stores within customer selected search radius, sorted nearest first
   const nearbyEvaluated = useMemo(
     () =>
-      filterStoresByCustomerLocation(approvedMerchants, customerLocation, {
-        areaId: customerLocation.areaId,
-        optionalRadiusKm: useRadiusFilter ? customerLocation.searchRadiusKm : null,
-        strictNearest: sortByNearest,
-      }),
-    [approvedMerchants, customerLocation, useRadiusFilter, sortByNearest]
+      filterNearbyStores(
+        approvedMerchants,
+        customerLocation,
+        customerLocation.searchRadiusKm,
+        'nearest'
+      ),
+    [approvedMerchants, customerLocation]
   );
 
   const popularStores = useMemo(
@@ -166,7 +163,7 @@ export const CustomerHomePage: React.FC = () => {
         areaId={customerLocation.areaId}
       />
 
-      {/* 3. Simplified Category: Single Combined Grocery / Supermarket */}
+      {/* 3. Main Category */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base sm:text-lg font-extrabold text-[#1C1917]">
@@ -183,18 +180,21 @@ export const CustomerHomePage: React.FC = () => {
 
         <Link
           to="/stores"
-          className="bg-white rounded-2xl border border-[#EAE6E1] p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:border-[#1B8E53] transition-colors shadow-2xs"
+          className="bg-white rounded-2xl border border-[#EAE6E1] p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:border-[#1B8E53] transition-colors"
         >
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl bg-[#E6F5EC] text-[#1B8E53] flex items-center justify-center shrink-0">
-              <ShoppingBasket className="w-5 h-5" />
+              <CategoryIcon icon="shopping-basket" className="w-5 h-5" />
             </div>
             <div>
               <div className="text-sm sm:text-base font-extrabold text-[#1C1917]">
-                {t('سوبر ماركت وبقالة', 'Grocery & Supermarket')}
+                {t('بقالة', 'Grocery')}
               </div>
               <p className="text-xs text-[#6E6A66]">
-                {t('تصفح جميع محلات السوبر ماركت والبقالة في منطقتك', 'Browse all grocery and supermarket stores in your area')}
+                {t(
+                  'ألبان، خضار وفاكهة، مخبوزات، مشروبات ومنتجات البيت اليومية',
+                  'Dairy, produce, bakery, drinks & daily household essentials'
+                )}
               </p>
             </div>
           </div>
@@ -202,113 +202,53 @@ export const CustomerHomePage: React.FC = () => {
         </Link>
       </section>
 
-      {/* 4. Stores Based on Customer Location + Nearest Button */}
+      {/* 4. Nearby Stores (Filtered by Selected Radius!) */}
       <section className="space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg sm:text-xl font-extrabold text-[#1C1917]">
-              {t('محلات منطقتك', 'Stores Near You')}
+              {t('المحلات القريبة منك', 'Nearby Stores')}
             </h2>
             <p className="text-xs text-[#6E6A66]">
-              {sortByNearest
-                ? t('مرتبة من الأقرب إلى الأبعد', 'Sorted from nearest to farthest')
-                : useRadiusFilter
-                  ? t(
-                      `ضمن نطاق ${customerLocation.searchRadiusKm} كم من موقعك المحدد`,
-                      `Within ${customerLocation.searchRadiusKm} KM of your selected location`
-                    )
-                  : t('المحلات المتاحة حسب موقعك المحدد', 'Stores shown based on your selected location')}
+              {t(
+                `المحلات ضمن نطاق ${customerLocation.searchRadiusKm} كم من موقعك المحدد`,
+                `Stores within ${customerLocation.searchRadiusKm} KM of your selected location`
+              )}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSortByNearest((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition-colors ${
-                sortByNearest
-                  ? 'bg-[#1B8E53] text-white border-[#1B8E53]'
-                  : 'bg-white text-[#1C1917] border-[#EAE6E1] hover:border-[#1B8E53]'
-              }`}
-            >
-              <Navigation className="w-3.5 h-3.5" />
-              <span>{t('الأقرب', 'Nearest')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (showRadiusSetting) {
-                  setShowRadiusSetting(false);
-                } else {
-                  setUseRadiusFilter(true);
-                  setShowRadiusSetting(true);
-                }
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors ${
-                useRadiusFilter
-                  ? 'bg-[#E6F5EC] text-[#1B8E53] border-[#C2E7D2]'
-                  : 'bg-white text-[#6E6A66] border-[#EAE6E1] hover:border-[#1B8E53]'
-              }`}
-            >
-              <Compass className="w-3.5 h-3.5" />
-              <span>{t('المسافة', 'Distance')}</span>
-            </button>
-            <Link
-              to="/stores"
-              className="text-xs font-bold text-[#1B8E53] hover:underline inline-flex items-center gap-1"
-            >
-              <span>{t('عرض الكل والخريطة', 'See all & Map')}</span>
-              <ArrowIcon className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+          <Link
+            to="/stores"
+            className="text-xs font-bold text-[#1B8E53] hover:underline inline-flex items-center gap-1"
+          >
+            <span>{t('عرض الكل والخريطة', 'See all & Map')}</span>
+            <ArrowIcon className="w-3.5 h-3.5" />
+          </Link>
         </div>
 
-        {showRadiusSetting && (
-          <div className="space-y-2">
-            <RadiusControl matchingCount={nearbyEvaluated.length} compact />
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setUseRadiusFilter(false);
-                  setShowRadiusSetting(false);
-                }}
-                className="text-xs font-bold text-[#6E6A66] hover:text-[#1C1917] underline"
-              >
-                {t('إلغاء فلتر المسافة وعرض كل محلات المنطقة', 'Disable distance filter & show all area stores')}
-              </button>
-            </div>
-          </div>
-        )}
+        <RadiusControl matchingCount={nearbyEvaluated.length} compact />
 
         {nearbyEvaluated.length === 0 ? (
           <EmptyState
             icon={StoreIcon}
-            title={
-              useRadiusFilter
-                ? t(
-                    `مفيش محلات ضمن نطاق ${customerLocation.searchRadiusKm} كم`,
-                    `No stores found within ${customerLocation.searchRadiusKm} KM`
-                  )
-                : t('مفيش محلات متاحة في الموقع ده حالياً', 'No stores found in this location yet')
-            }
+            title={t(
+              `مفيش محلات ضمن نطاق ${customerLocation.searchRadiusKm} كم`,
+              `No stores found within ${customerLocation.searchRadiusKm} KM`
+            )}
             description={t(
-              'جرب تغير موقعك أو تعطل فلتر المسافة عشان تشوف كل المحلات المتاحة.',
-              'Try changing your location or disabling the optional distance filter.'
+              'جرب تزود نطاق البحث عشان تشوف المحلات الأقرب في الأحياء المجاورة أو غير موقعك.',
+              'Try expanding your search radius or changing your delivery location.'
             )}
             action={
               <div className="flex flex-wrap justify-center gap-2">
-                {useRadiusFilter && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUseRadiusFilter(false);
-                      setShowRadiusSetting(false);
-                    }}
-                    className="px-5 py-2.5 rounded-xl bg-[#1B8E53] text-white text-xs font-bold hover:bg-[#147242]"
-                  >
-                    {t('عرض كل محلات المنطقة', 'Show All Area Stores')}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSearchRadiusKm(Math.min(20, customerLocation.searchRadiusKm + 5))
+                  }
+                  className="px-5 py-2.5 rounded-xl bg-[#1B8E53] text-white text-xs font-bold hover:bg-[#147242]"
+                >
+                  {t('زود نطاق البحث', 'Expand Search Radius')}
+                </button>
                 <button
                   type="button"
                   onClick={() => setLocationPickerOpen(true)}
