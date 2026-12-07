@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User, UserRole
-from apps.catalog.image_utils import validate_uploaded_product_image
+from apps.catalog.serializers import validate_uploaded_product_image
 from apps.common.permissions import IsCustomer, IsDelivery, IsMerchant
 from apps.payments.services import get_payment_provider
 from .models import Order, OrderStatusChoices
