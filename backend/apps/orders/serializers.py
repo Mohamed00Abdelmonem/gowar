@@ -1,5 +1,4 @@
 from rest_framework import serializers
-from apps.catalog.image_utils import normalize_media_url
 from apps.payments.models import PaymentMethodChoices
 from .models import Order, OrderItem, OrderStatusHistory
 
@@ -95,7 +94,9 @@ class OrderSerializer(serializers.ModelSerializer):
     def get_payment_receipt_url(self, obj):
         tx = obj.payment_transactions.first()
         if tx and tx.receipt_image:
-            return normalize_media_url(tx.receipt_image.url)
+            url = tx.receipt_image.url
+            request = self.context.get("request")
+            return request.build_absolute_uri(url) if request else url
         return ""
 
 
