@@ -1,4 +1,6 @@
 from rest_framework import serializers
+from apps.catalog.image_utils import normalize_media_url
+from apps.payments.models import PaymentMethodChoices
 from .models import Order, OrderItem, OrderStatusHistory
 
 
@@ -33,6 +35,8 @@ class OrderSerializer(serializers.ModelSerializer):
     assigned_delivery_person_name = serializers.CharField(
         source="assigned_delivery_person.full_name", read_only=True, default=""
     )
+    payment_reference = serializers.SerializerMethodField()
+    payment_receipt_url = serializers.SerializerMethodField()
     items = OrderItemSerializer(many=True, read_only=True)
     status_history = OrderStatusHistorySerializer(many=True, read_only=True)
 
@@ -62,6 +66,8 @@ class OrderSerializer(serializers.ModelSerializer):
             "merchant_net_amount",
             "payment_method",
             "payment_status",
+            "payment_reference",
+            "payment_receipt_url",
             "order_status",
             "customer_notes",
             "reject_reason",
@@ -82,6 +88,16 @@ class OrderSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    def get_payment_reference(self, obj):
+        tx = obj.payment_transactions.first()
+        return tx.provider_reference if tx else ""
+
+    def get_payment_receipt_url(self, obj):
+        tx = obj.payment_transactions.first()
+        if tx and tx.receipt_image:
+            return normalize_media_url(tx.receipt_image.url)
+        return ""
+
 
 class CustomDeliveryAddressSerializer(serializers.Serializer):
     label = serializers.CharField(max_length=60, default="موقع التوصيل")
@@ -99,7 +115,11 @@ class CustomDeliveryAddressSerializer(serializers.Serializer):
 class CreateOrderInputSerializer(serializers.Serializer):
     address_id = serializers.UUIDField(required=False, allow_null=True)
     delivery_address = CustomDeliveryAddressSerializer(required=False, allow_null=True)
-    payment_method = serializers.ChoiceField(choices=["cod"], default="cod")
+    payment_method = serializers.ChoiceField(
+        choices=PaymentMethodChoices.choices,
+        default=PaymentMethodChoices.COD,
+    )
+    payment_reference = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     customer_notes = serializers.CharField(required=False, allow_blank=True, default="")
     idempotency_key = serializers.CharField(max_length=120, required=False, allow_blank=True)
 

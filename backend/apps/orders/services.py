@@ -34,6 +34,7 @@ def create_order_from_cart(
     address_id=None,
     delivery_address: dict | None = None,
     payment_method: str = "cod",
+    payment_reference: str = "",
     customer_notes: str = "",
     idempotency_key: str | None = None,
 ) -> Order:
@@ -202,7 +203,7 @@ def create_order_from_cart(
         note=f"Order placed at {store.name}",
     )
 
-    payment_provider.initialize_transaction(order)
+    payment_provider.initialize_transaction(order, payment_reference=payment_reference)
 
     CommissionRecord.objects.create(
         order=order,

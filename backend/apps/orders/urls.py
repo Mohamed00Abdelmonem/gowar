@@ -3,6 +3,7 @@ from .views import (
     CustomerOrderCancelView,
     CustomerOrderDetailView,
     CustomerOrderListCreateView,
+    CustomerOrderPaymentReceiptView,
     DeliveryAcceptTripView,
     DeliveryArriveView,
     DeliveryCancelTripView,
@@ -21,6 +22,11 @@ customer_urlpatterns = [
     path("", CustomerOrderListCreateView.as_view(), name="customer-orders"),
     path("<uuid:pk>/", CustomerOrderDetailView.as_view(), name="customer-order-detail"),
     path("<uuid:pk>/cancel/", CustomerOrderCancelView.as_view(), name="customer-order-cancel"),
+    path(
+        "<uuid:pk>/payment-receipt/",
+        CustomerOrderPaymentReceiptView.as_view(),
+        name="customer-order-payment-receipt",
+    ),
 ]
 
 merchant_urlpatterns = [

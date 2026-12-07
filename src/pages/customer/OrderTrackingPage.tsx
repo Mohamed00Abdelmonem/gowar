@@ -387,6 +387,37 @@ export const OrderTrackingPage: React.FC = () => {
                 <MapPin className="w-4 h-4 text-[#1B8E53] shrink-0 mt-0.5" />
                 <span>{language === 'ar' ? order.deliveryAddressAr : order.deliveryAddressEn}</span>
               </div>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span>{t('طريقة الدفع:', 'Payment method:')}</span>
+                <span className="font-bold text-[#1C1917]">
+                  {order.paymentMethod === 'instapay'
+                    ? t('إنستاباي', 'InstaPay')
+                    : order.paymentMethod === 'vodafone_cash'
+                      ? t('فودافون كاش', 'Vodafone Cash')
+                      : t('كاش عند الاستلام', 'Cash on Delivery')}
+                </span>
+              </div>
+              {order.paymentReference && (
+                <div className="flex items-center justify-between gap-2">
+                  <span>{t('مرجع التحويل:', 'Transfer Ref:')}</span>
+                  <span className="font-bold text-[#1C1917]" dir="ltr">
+                    {order.paymentReference}
+                  </span>
+                </div>
+              )}
+              {order.paymentReceiptUrl && (
+                <div className="flex items-center justify-between gap-2">
+                  <span>{t('إيصال التحويل:', 'Receipt:')}</span>
+                  <a
+                    href={order.paymentReceiptUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-[#1B8E53] hover:underline"
+                  >
+                    {t('عرض صورة الإيصال', 'View Receipt')}
+                  </a>
+                </div>
+              )}
               {order.notes && (
                 <p className="p-2.5 rounded-lg bg-amber-50 text-amber-900">
                   {t('ملاحظتك:', 'Your note:')} {order.notes}

@@ -12,6 +12,8 @@ class PlatformSettings(UUIDTimeStampedModel):
     currency = models.CharField(max_length=10, default="EGP")
     support_phone = models.CharField(max_length=32, default="19842")
     support_email = models.EmailField(default="support@gowar.eg")
+    instapay_address = models.CharField(max_length=120, blank=True, default="")
+    vodafone_cash_number = models.CharField(max_length=32, blank=True, default="")
     auto_approve_merchants = models.BooleanField(default=False)
     notify_on_new_order = models.BooleanField(default=True)
     notify_on_low_stock = models.BooleanField(default=True)

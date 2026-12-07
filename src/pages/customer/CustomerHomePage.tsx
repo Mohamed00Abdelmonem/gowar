@@ -11,7 +11,6 @@ import {
 import { useApp } from '../../context/AppContext';
 import { StoreCard } from '../../components/common/StoreCard';
 import { ProductCard } from '../../components/common/ProductCard';
-import { CategoryIcon } from '../../components/common/CategoryIcon';
 import { EmptyState } from '../../components/common/EmptyState';
 import { LocationPickerModal } from '../../components/location/LocationPickerModal';
 import { RadiusControl } from '../../components/location/RadiusControl';
@@ -33,6 +32,15 @@ export const CustomerHomePage: React.FC = () => {
   } = useApp();
 
   const [homeSearch, setHomeSearch] = useState('');
+  const [homeFilter, setHomeFilter] = useState<
+    | 'all'
+    | 'lowest_fee'
+    | 'free_delivery'
+    | 'fastest'
+    | 'top_rated'
+    | 'open_now'
+    | 'has_offers'
+  >('all');
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -52,6 +60,50 @@ export const CustomerHomePage: React.FC = () => {
       ),
     [approvedMerchants, customerLocation]
   );
+
+  const storeIdsWithOffers = useMemo(() => {
+    const ids = new Set<string>();
+    for (const p of products) {
+      if (p.isAvailable && (p.isOffer || (p.oldPrice && p.oldPrice > p.price))) {
+        ids.add(p.merchantId);
+      }
+    }
+    return ids;
+  }, [products]);
+
+  const filteredNearby = useMemo(() => {
+    if (homeFilter === 'lowest_fee') {
+      return filterNearbyStores(
+        approvedMerchants,
+        customerLocation,
+        customerLocation.searchRadiusKm,
+        'lowest_fee'
+      );
+    }
+    if (homeFilter === 'free_delivery') {
+      return nearbyEvaluated.filter(
+        (item) =>
+          !item.merchant.delivery.deliveryEnabled ||
+          item.merchant.delivery.deliveryFee === 0 ||
+          Boolean(item.merchant.delivery.freeDeliveryThreshold)
+      );
+    }
+    if (homeFilter === 'fastest') {
+      return [...nearbyEvaluated].sort(
+        (a, b) => a.merchant.delivery.deliveryTimeMin - b.merchant.delivery.deliveryTimeMin
+      );
+    }
+    if (homeFilter === 'top_rated') {
+      return [...nearbyEvaluated].sort((a, b) => b.merchant.rating - a.merchant.rating);
+    }
+    if (homeFilter === 'open_now') {
+      return nearbyEvaluated.filter((item) => item.merchant.isOpen);
+    }
+    if (homeFilter === 'has_offers') {
+      return nearbyEvaluated.filter((item) => storeIdsWithOffers.has(item.merchant.id));
+    }
+    return nearbyEvaluated;
+  }, [approvedMerchants, customerLocation, nearbyEvaluated, homeFilter, storeIdsWithOffers]);
 
   const popularStores = useMemo(
     () => [...approvedMerchants].sort((a, b) => b.rating - a.rating).slice(0, 3),
@@ -77,6 +129,16 @@ export const CustomerHomePage: React.FC = () => {
       .slice(0, 4);
   }, [products, approvedMerchants]);
 
+  const nearbyOfferProducts = useMemo(() => {
+    const nearbyIds = new Set(nearbyEvaluated.map((item) => item.merchant.id));
+    return products.filter(
+      (p) =>
+        nearbyIds.has(p.merchantId) &&
+        p.isAvailable &&
+        (p.isOffer || (p.oldPrice && p.oldPrice > p.price))
+    );
+  }, [products, nearbyEvaluated]);
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     navigate(`/stores?q=${encodeURIComponent(homeSearch.trim())}`);
@@ -89,22 +151,19 @@ export const CustomerHomePage: React.FC = () => {
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-7 sm:space-y-9">
       {/* 1 & 2. Compact Action-First Top Box: Delivery Address + Main Search + Suggestions */}
       <section className="bg-white rounded-2xl border border-[#EAE6E1] p-4 sm:p-6 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setLocationPickerOpen(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1B8E53] hover:underline text-start"
+              className="w-full inline-flex items-center gap-1.5 text-xs font-bold text-[#1B8E53] hover:underline text-start min-w-0"
             >
               <MapPin className="w-4 h-4 shrink-0" />
-              <span>{t('التوصيل إلى:', 'Delivering to:')}</span>
-              <span className="text-[#1C1917]">
+              <span className="shrink-0">{t('التوصيل إلى:', 'Delivering to:')}</span>
+              <span className="text-[#1C1917] truncate">
                 {language === 'ar'
                   ? customerLocation.formattedAddressAr
                   : customerLocation.formattedAddressEn}
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#E6F5EC] text-[#1B8E53] text-[11px]">
-                {t('تغيير', 'Change')}
               </span>
             </button>
           </div>
@@ -112,7 +171,7 @@ export const CustomerHomePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setLocationPickerOpen(true)}
-            className="inline-flex items-center gap-1.5 self-start sm:self-auto px-3.5 py-2 rounded-xl bg-[#E6F5EC] hover:bg-[#D5EFE0] text-[#1B8E53] text-xs font-extrabold shrink-0 transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#E6F5EC] hover:bg-[#D5EFE0] text-[#1B8E53] text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors"
           >
             <MapPin className="w-3.5 h-3.5" />
             <span>{t('حدد مكان التوصيل', 'Select Location')}</span>
@@ -163,114 +222,173 @@ export const CustomerHomePage: React.FC = () => {
         areaId={customerLocation.areaId}
       />
 
-      {/* 3. Main Category */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base sm:text-lg font-extrabold text-[#1C1917]">
-            {t('الأقسام الرئيسية', 'Categories')}
-          </h2>
-          <Link
-            to="/stores"
-            className="text-xs font-bold text-[#1B8E53] hover:underline inline-flex items-center gap-1"
-          >
-            <span>{t('كل المحلات', 'All stores')}</span>
-            <ArrowIcon className="w-3.5 h-3.5" />
-          </Link>
-        </div>
+      {/* 3. Simple Quick Filter */}
+      <section className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+        {(
+          [
+            { id: 'all', labelAr: 'كل المحلات', labelEn: 'All Stores' },
+            { id: 'has_offers', labelAr: 'عروض', labelEn: 'Offers' },
+            { id: 'lowest_fee', labelAr: 'أرخص سعر توصيل', labelEn: 'Cheapest Delivery' },
+            { id: 'free_delivery', labelAr: 'توصيل مجاني', labelEn: 'Free Delivery' },
+            { id: 'fastest', labelAr: 'أسرع توصيل', labelEn: 'Fastest' },
+            { id: 'top_rated', labelAr: 'الأعلى تقييماً', labelEn: 'Top Rated' },
+            { id: 'open_now', labelAr: 'مفتوح الآن', labelEn: 'Open Now' },
+          ] as const
+        ).map((item) => {
+          const active = homeFilter === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setHomeFilter(item.id)}
+              className={`px-4 py-2 rounded-full text-xs font-bold border whitespace-nowrap transition-colors ${active
+                  ? 'bg-[#1B8E53] border-[#1B8E53] text-white'
+                  : 'bg-white border-[#EAE6E1] text-[#1C1917] hover:border-[#1B8E53]'
+                }`}
+            >
+              {language === 'ar' ? item.labelAr : item.labelEn}
+            </button>
+          );
+        })}
+      </section>
 
-        <Link
-          to="/stores"
-          className="bg-white rounded-2xl border border-[#EAE6E1] p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:border-[#1B8E53] transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-[#E6F5EC] text-[#1B8E53] flex items-center justify-center shrink-0">
-              <CategoryIcon icon="shopping-basket" className="w-5 h-5" />
-            </div>
+      {/* 4. Nearby Stores OR Offer Products (when "عروض" filter is selected) */}
+      {homeFilter === 'has_offers' ? (
+        <section className="space-y-3.5">
+          <div className="flex items-center justify-between">
             <div>
-              <div className="text-sm sm:text-base font-extrabold text-[#1C1917]">
-                {t('بقالة', 'Grocery')}
-              </div>
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#1C1917]">
+                {t('عروض وتخفيضات المحلات', 'Store Offers & Deals')}
+              </h2>
               <p className="text-xs text-[#6E6A66]">
                 {t(
-                  'ألبان، خضار وفاكهة، مخبوزات، مشروبات ومنتجات البيت اليومية',
-                  'Dairy, produce, bakery, drinks & daily household essentials'
+                  `المنتجات اللي عليها عروض ضمن نطاق ${customerLocation.searchRadiusKm} كم من موقعك`,
+                  `Discounted products within ${customerLocation.searchRadiusKm} KM of your location`
                 )}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setHomeFilter('all')}
+              className="text-xs font-bold text-[#1B8E53] hover:underline inline-flex items-center gap-1"
+            >
+              <span>{t('عرض كل المحلات', 'All Stores')}</span>
+              <ArrowIcon className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <ArrowIcon className="w-4 h-4 text-[#1B8E53] shrink-0" />
-        </Link>
-      </section>
 
-      {/* 4. Nearby Stores (Filtered by Selected Radius!) */}
-      <section className="space-y-3.5">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg sm:text-xl font-extrabold text-[#1C1917]">
-              {t('المحلات القريبة منك', 'Nearby Stores')}
-            </h2>
-            <p className="text-xs text-[#6E6A66]">
-              {t(
-                `المحلات ضمن نطاق ${customerLocation.searchRadiusKm} كم من موقعك المحدد`,
-                `Stores within ${customerLocation.searchRadiusKm} KM of your selected location`
+          <RadiusControl matchingCount={nearbyOfferProducts.length} compact />
+
+          {nearbyOfferProducts.length === 0 ? (
+            <EmptyState
+              icon={Tag}
+              title={t(
+                `مفيش عروض متاحة ضمن نطاق ${customerLocation.searchRadiusKm} كم`,
+                `No offers available within ${customerLocation.searchRadiusKm} KM`
               )}
-            </p>
+              description={t(
+                'جرب تزود نطاق البحث عشان تشوف عروض أكتر من المحلات القريبة، أو ارجع لكل المحلات.',
+                'Try expanding your search radius to see more offers nearby, or browse all stores.'
+              )}
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSearchRadiusKm(Math.min(20, customerLocation.searchRadiusKm + 5))
+                    }
+                    className="px-5 py-2.5 rounded-xl bg-[#1B8E53] text-white text-xs font-bold hover:bg-[#147242]"
+                  >
+                    {t('زود نطاق البحث', 'Expand Search Radius')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHomeFilter('all')}
+                    className="px-4 py-2.5 rounded-xl border border-[#EAE6E1] bg-white text-xs font-bold text-[#1C1917]"
+                  >
+                    {t('كل المحلات', 'All Stores')}
+                  </button>
+                </div>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
+              {nearbyOfferProducts.map((product) => (
+                <ProductCard key={product.id} product={product} showStoreBadge />
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
+        <section className="space-y-3.5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#1C1917]">
+                {t('المحلات القريبة منك', 'Nearby Stores')}
+              </h2>
+              <p className="text-xs text-[#6E6A66]">
+                {t(
+                  `المحلات ضمن نطاق ${customerLocation.searchRadiusKm} كم من موقعك المحدد`,
+                  `Stores within ${customerLocation.searchRadiusKm} KM of your selected location`
+                )}
+              </p>
+            </div>
+            <Link
+              to="/stores"
+              className="text-xs font-bold text-[#1B8E53] hover:underline inline-flex items-center gap-1"
+            >
+              <span>{t('عرض الكل والخريطة', 'See all & Map')}</span>
+              <ArrowIcon className="w-3.5 h-3.5" />
+            </Link>
           </div>
-          <Link
-            to="/stores"
-            className="text-xs font-bold text-[#1B8E53] hover:underline inline-flex items-center gap-1"
-          >
-            <span>{t('عرض الكل والخريطة', 'See all & Map')}</span>
-            <ArrowIcon className="w-3.5 h-3.5" />
-          </Link>
-        </div>
 
-        <RadiusControl matchingCount={nearbyEvaluated.length} compact />
+          <RadiusControl matchingCount={filteredNearby.length} compact />
 
-        {nearbyEvaluated.length === 0 ? (
-          <EmptyState
-            icon={StoreIcon}
-            title={t(
-              `مفيش محلات ضمن نطاق ${customerLocation.searchRadiusKm} كم`,
-              `No stores found within ${customerLocation.searchRadiusKm} KM`
-            )}
-            description={t(
-              'جرب تزود نطاق البحث عشان تشوف المحلات الأقرب في الأحياء المجاورة أو غير موقعك.',
-              'Try expanding your search radius or changing your delivery location.'
-            )}
-            action={
-              <div className="flex flex-wrap justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSearchRadiusKm(Math.min(20, customerLocation.searchRadiusKm + 5))
-                  }
-                  className="px-5 py-2.5 rounded-xl bg-[#1B8E53] text-white text-xs font-bold hover:bg-[#147242]"
-                >
-                  {t('زود نطاق البحث', 'Expand Search Radius')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLocationPickerOpen(true)}
-                  className="px-4 py-2.5 rounded-xl border border-[#EAE6E1] bg-white text-xs font-bold text-[#1C1917]"
-                >
-                  {t('حدد مكان التوصيل', 'Change Location')}
-                </button>
-              </div>
-            }
-          />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {nearbyEvaluated.slice(0, 6).map(({ merchant, distanceKm }) => (
-              <StoreCard
-                key={merchant.id}
-                merchant={merchant}
-                distanceKmOverride={distanceKm}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+          {filteredNearby.length === 0 ? (
+            <EmptyState
+              icon={StoreIcon}
+              title={t(
+                `مفيش محلات ضمن نطاق ${customerLocation.searchRadiusKm} كم`,
+                `No stores found within ${customerLocation.searchRadiusKm} KM`
+              )}
+              description={t(
+                'جرب تزود نطاق البحث عشان تشوف المحلات الأقرب في الأحياء المجاورة أو غير موقعك.',
+                'Try expanding your search radius or changing your delivery location.'
+              )}
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSearchRadiusKm(Math.min(20, customerLocation.searchRadiusKm + 5))
+                    }
+                    className="px-5 py-2.5 rounded-xl bg-[#1B8E53] text-white text-xs font-bold hover:bg-[#147242]"
+                  >
+                    {t('زود نطاق البحث', 'Expand Search Radius')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLocationPickerOpen(true)}
+                    className="px-4 py-2.5 rounded-xl border border-[#EAE6E1] bg-white text-xs font-bold text-[#1C1917]"
+                  >
+                    {t('حدد مكان التوصيل', 'Change Location')}
+                  </button>
+                </div>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredNearby.slice(0, 6).map(({ merchant, distanceKm }) => (
+                <StoreCard
+                  key={merchant.id}
+                  merchant={merchant}
+                  distanceKmOverride={distanceKm}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 5. Frequently Purchased Products */}
       <section className="space-y-3.5">

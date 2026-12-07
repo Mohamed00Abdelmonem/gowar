@@ -19,6 +19,7 @@ import {
   formatDistanceAway,
 } from '../../services/locationService';
 import { formatEGP, getStoreTypeLabel } from '../../utils/i18n';
+import { scoreSmartMatch } from '../../services/smartSearch';
 
 export const StoreDetailsPage: React.FC = () => {
   const { storeId } = useParams();
@@ -50,16 +51,20 @@ export const StoreDetailsPage: React.FC = () => {
   }, [categories, storeProducts]);
 
   const filteredProducts = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    return storeProducts.filter((p) => {
-      if (selectedCat !== 'all' && p.categoryId !== selectedCat) return false;
-      if (!q) return true;
-      return (
-        p.nameAr.toLowerCase().includes(q) ||
-        p.nameEn.toLowerCase().includes(q) ||
-        p.descriptionAr.toLowerCase().includes(q)
-      );
-    });
+    const q = searchTerm.trim();
+    const byCategory = storeProducts.filter(
+      (p) => selectedCat === 'all' || p.categoryId === selectedCat
+    );
+    if (!q) return byCategory;
+
+    return byCategory
+      .map((p) => ({
+        product: p,
+        score: scoreSmartMatch(q, [p.nameAr, p.nameEn, p.descriptionAr]),
+      }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((entry) => entry.product);
   }, [storeProducts, selectedCat, searchTerm]);
 
   const BackArrow = language === 'ar' ? ArrowRight : ArrowLeft;

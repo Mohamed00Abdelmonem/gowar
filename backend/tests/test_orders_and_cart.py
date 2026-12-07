@@ -124,3 +124,56 @@ def test_checkout_rejects_address_outside_merchant_delivery_coverage(
     )
     assert checkout.status_code == status.HTTP_400_BAD_REQUEST
     assert "delivery coverage" in str(checkout.data).lower()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("method", ["instapay", "vodafone_cash"])
+def test_checkout_supports_instapay_and_vodafone_cash(
+    customer_user, merchants_and_stores, sample_catalog, method
+):
+    client = auth_client_for(customer_user)
+    methods_res = client.get("/api/v1/payments/methods/")
+    assert methods_res.status_code == status.HTTP_200_OK
+    codes = {m["code"] for m in methods_res.data["methods"]}
+    assert {"cod", "instapay", "vodafone_cash"}.issubset(codes)
+
+    p1 = sample_catalog["p1"]
+    addr_id = str(customer_user.addresses.first().id)
+
+    client.post(
+        "/api/v1/cart/items/",
+        {"product_id": str(p1.id), "quantity": 2},
+        format="json",
+    )
+    checkout = client.post(
+        "/api/v1/orders/",
+        {
+            "address_id": addr_id,
+            "payment_method": method,
+            "payment_reference": "REF-123456",
+        },
+        format="json",
+    )
+    assert checkout.status_code == status.HTTP_201_CREATED
+    assert checkout.data["payment_method"] == method
+    assert checkout.data["payment_reference"] == "REF-123456"
+    order = Order.objects.get(id=checkout.data["id"])
+    assert order.payment_transactions.first().payment_method == method
+    assert order.payment_transactions.first().provider_reference == "REF-123456"
+
+    from io import BytesIO
+    from PIL import Image
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    buf = BytesIO()
+    Image.new("RGB", (32, 32), color=(27, 142, 83)).save(buf, format="WEBP")
+    receipt_file = SimpleUploadedFile("receipt.webp", buf.getvalue(), content_type="image/webp")
+    upload_res = client.post(
+        f"/api/v1/orders/{order.id}/payment-receipt/",
+        {"receipt_image": receipt_file},
+        format="multipart",
+    )
+    assert upload_res.status_code == status.HTTP_200_OK
+    assert upload_res.data["payment_receipt_url"]
+    order.refresh_from_db()
+    assert bool(order.payment_transactions.first().receipt_image)

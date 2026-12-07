@@ -3,11 +3,14 @@ from datetime import date, timedelta
 from django.core.exceptions import PermissionDenied, ValidationError as DjangoValidationError
 from django.utils import timezone
 from rest_framework import generics, status
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User, UserRole
+from apps.catalog.image_utils import validate_uploaded_product_image
 from apps.common.permissions import IsCustomer, IsDelivery, IsMerchant
+from apps.payments.services import get_payment_provider
 from .models import Order, OrderStatusChoices
 from .serializers import (
     AssignDeliveryInputSerializer,
@@ -38,7 +41,7 @@ class CustomerOrderListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         return (
             Order.objects.select_related("store", "customer")
-            .prefetch_related("items", "status_history")
+            .prefetch_related("items", "status_history", "payment_transactions")
             .filter(customer=self.request.user)
         )
 
@@ -53,6 +56,7 @@ class CustomerOrderListCreateView(generics.ListCreateAPIView):
                 address_id=data.get("address_id"),
                 delivery_address=data.get("delivery_address"),
                 payment_method=data["payment_method"],
+                payment_reference=data.get("payment_reference", ""),
                 customer_notes=data.get("customer_notes", ""),
                 idempotency_key=data.get("idempotency_key") or None,
             )
@@ -69,9 +73,37 @@ class CustomerOrderDetailView(generics.RetrieveAPIView):
     def get_queryset(self):
         return (
             Order.objects.select_related("store", "customer")
-            .prefetch_related("items", "status_history")
+            .prefetch_related("items", "status_history", "payment_transactions")
             .filter(customer=self.request.user)
         )
+
+
+class CustomerOrderPaymentReceiptView(APIView):
+    permission_classes = [IsCustomer]
+    parser_classes = [MultiPartParser, FormParser]
+    throttle_scope = "checkout"
+
+    def post(self, request, pk):
+        order = Order.objects.filter(pk=pk, customer=request.user).first()
+        if not order:
+            return Response({"detail": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
+        file_obj = request.FILES.get("receipt_image")
+        if not file_obj:
+            return Response(
+                {"detail": "Please attach a transfer receipt image."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            validate_uploaded_product_image(file_obj)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.message}, status=status.HTTP_400_BAD_REQUEST)
+
+        tx = order.payment_transactions.first()
+        if not tx:
+            tx = get_payment_provider(order.payment_method).initialize_transaction(order)
+        tx.receipt_image = file_obj
+        tx.save(update_fields=["receipt_image", "updated_at"])
+        return Response(OrderSerializer(order).data, status=status.HTTP_200_OK)
 
 
 class CustomerOrderCancelView(APIView):

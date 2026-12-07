@@ -65,6 +65,7 @@ api_v1_patterns = [
     path("promotions/", include(promotions_urls.public_urlpatterns)),
     path("cart/", include("apps.cart.urls")),
     path("orders/", include(orders_urls.customer_urlpatterns)),
+    path("payments/", include("apps.payments.urls")),
     path("reviews/", include("apps.reviews.urls")),
     path("notifications/", include("apps.notifications.urls")),
     path(

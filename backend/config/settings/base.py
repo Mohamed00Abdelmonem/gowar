@@ -155,6 +155,7 @@ REST_FRAMEWORK = {
         "checkout": "20/minute",
         "upload": "30/minute",
         "external_search": "30/minute",
+        "nearby_stores": "15/minute",
     },
     **(
         {"NUM_PROXIES": int(os.environ["DRF_NUM_PROXIES"])}

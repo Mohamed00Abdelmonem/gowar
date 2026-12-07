@@ -31,8 +31,6 @@ export const CustomerLayout: React.FC = () => {
     language,
     t,
     authSession,
-    areas,
-    setSelectedAreaId,
     activeCustomer,
     customerLocation,
     cart,
@@ -141,12 +139,12 @@ export const CustomerLayout: React.FC = () => {
                 <Heart
                   className={`w-4 h-4 ${
                     isFavoritesActive || favoritesCount > 0
-                      ? 'text-rose-500 fill-rose-500'
-                      : 'text-[#6E6A66]'
+                      ? 'text-[#1B8E53] fill-[#1B8E53]'
+                      : 'text-[#1B8E53]'
                   }`}
                 />
                 {favoritesCount > 0 && (
-                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold">
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#1B8E53] text-white text-[10px] font-extrabold">
                     {favoritesCount}
                   </span>
                 )}
@@ -210,78 +208,58 @@ export const CustomerLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      {/* Clean Minimal Footer */}
-      <footer className="bg-white border-t border-[#EAE6E1] mt-10">
-        <div
-          className={`max-w-7xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 gap-6 ${
-            authSession?.role === 'merchant' || authSession?.role === 'delivery'
-              ? 'md:grid-cols-3'
-              : 'md:grid-cols-2'
-          }`}
-        >
-          <div className="space-y-2.5">
-            <BrandLogo />
-            <p className="text-xs sm:text-sm text-[#6E6A66] max-w-sm leading-relaxed">
-              {t(
-                'كل احتياجات بيتك اليومية من السوبر ماركت والبقالة والأكشاك اللي حواليك، بتوصيل مباشر من المحل لباب بيتك.',
-                'Everything you need from neighborhood supermarkets, grocery stores, and kiosks around you.'
-              )}
-            </p>
-          </div>
-          <div>
-            <h4 className="text-sm font-bold text-[#1C1917] mb-2.5">
-              {t('الأحياء المتاحة', 'Active Neighborhoods')}
-            </h4>
-            <div className="flex flex-wrap gap-1.5">
-              {areas
-                .filter((a) => a.isActive)
-                .map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedAreaId(a.id);
-                      navigate('/stores');
-                    }}
-                    className="text-xs px-2.5 py-1 rounded-lg bg-[#FAF9F7] border border-[#EAE6E1] text-[#1C1917] hover:border-[#1B8E53]"
-                  >
-                    {language === 'ar' ? a.nameAr : a.nameEn}
-                  </button>
-                ))}
+      {/* Clean Minimal Footer (Home page only) */}
+      {location.pathname === '/' && (
+        <footer className="bg-white border-t border-[#EAE6E1] mt-4">
+          <div
+            className={`max-w-7xl mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 gap-3 ${
+              authSession?.role === 'merchant' || authSession?.role === 'delivery'
+                ? 'md:grid-cols-2 md:items-center'
+                : ''
+            }`}
+          >
+            <div className="space-y-1.5">
+              <BrandLogo />
+              <p className="text-xs text-[#6E6A66] max-w-md leading-snug">
+                {t(
+                  'كل احتياجات بيتك اليومية من السوبر ماركت والبقالة والأكشاك اللي حواليك، بتوصيل مباشر من المحل لباب بيتك.',
+                  'Everything you need from neighborhood supermarkets, grocery stores, and kiosks around you.'
+                )}
+              </p>
             </div>
-          </div>
-          {(authSession?.role === 'merchant' || authSession?.role === 'delivery') && (
-            <div>
-              <h4 className="text-sm font-bold text-[#1C1917] mb-2.5">
-                {t('لوحة التحكم', 'Dashboard')}
-              </h4>
-              <div className="flex flex-col sm:flex-row md:flex-col gap-2">
-                {authSession.role === 'merchant' && (
-                  <Link
-                    to="/merchant"
-                    className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] hover:border-[#1B8E53] hover:bg-[#E6F5EC]/60 text-xs font-bold text-[#1C1917] transition-colors"
-                  >
-                    <Store className="w-4 h-4 text-[#1B8E53] shrink-0" />
-                    <span>{t('لوحة تحكم التاجر', 'Merchant Dashboard')}</span>
-                  </Link>
-                )}
-                {authSession.role === 'delivery' && (
-                  <Link
-                    to="/delivery"
-                    className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] hover:border-[#1B8E53] hover:bg-[#E6F5EC]/60 text-xs font-bold text-[#1C1917] transition-colors"
-                  >
-                    <Truck className="w-4 h-4 text-[#1B8E53] shrink-0" />
-                    <span>{t('لوحة تحكم المندوب', 'Delivery Dashboard')}</span>
-                  </Link>
-                )}
+            {(authSession?.role === 'merchant' || authSession?.role === 'delivery') && (
+              <div>
+                <h4 className="text-xs font-bold text-[#1C1917] mb-1.5">
+                  {t('لوحة التحكم', 'Dashboard')}
+                </h4>
+                <div className="flex flex-wrap gap-2">
+                  {authSession.role === 'merchant' && (
+                    <Link
+                      to="/merchant"
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] hover:border-[#1B8E53] hover:bg-[#E6F5EC]/60 text-xs font-bold text-[#1C1917] transition-colors"
+                    >
+                      <Store className="w-4 h-4 text-[#1B8E53] shrink-0" />
+                      <span>{t('لوحة تحكم التاجر', 'Merchant Dashboard')}</span>
+                    </Link>
+                  )}
+                  {authSession.role === 'delivery' && (
+                    <Link
+                      to="/delivery"
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] hover:border-[#1B8E53] hover:bg-[#E6F5EC]/60 text-xs font-bold text-[#1C1917] transition-colors"
+                    >
+                      <Truck className="w-4 h-4 text-[#1B8E53] shrink-0" />
+                      <span>{t('لوحة تحكم المندوب', 'Delivery Dashboard')}</span>
+                    </Link>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-        <div className="border-t border-[#EAE6E1] py-3.5 text-center text-xs text-[#6E6A66]">
-          {t('© ٢٠٢٦ جوار (Gowar)', '© 2026 Gowar Marketplace')}
-        </div>
-      </footer>
+            )}
+          </div>
+          <div className="border-t border-[#EAE6E1] py-2 text-center text-[11px] text-[#6E6A66]">
+            {t('© ٢٠٢٦ جوار (Gowar)', '© 2026 Gowar Marketplace')}
+          </div>
+        </footer>
+      )}
 
       {/* Sticky Bottom Cart Summary Bar when items exist */}
       {!hideStickyCart && (

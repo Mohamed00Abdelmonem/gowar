@@ -333,8 +333,10 @@ export interface BackendOrderPayload {
   commission_rate_snapshot: string;
   commission_amount: string;
   merchant_net_amount: string;
-  payment_method: 'cod';
+  payment_method: 'cod' | 'instapay' | 'vodafone_cash';
   payment_status: string;
+  payment_reference?: string;
+  payment_receipt_url?: string;
   order_status: string;
   customer_notes: string;
   reject_reason: string;
@@ -416,7 +418,12 @@ export function mapBackendOrder(o: BackendOrderPayload): Order {
     total: Number(o.total_amount),
     commissionRate: Number(o.commission_rate_snapshot),
     platformCommission: Number(o.commission_amount),
-    paymentMethod: 'cod',
+    paymentMethod:
+      o.payment_method === 'instapay' || o.payment_method === 'vodafone_cash'
+        ? o.payment_method
+        : 'cod',
+    paymentReference: o.payment_reference || undefined,
+    paymentReceiptUrl: o.payment_receipt_url ? normalizeImageUrl(o.payment_receipt_url) : undefined,
     notes: o.customer_notes || undefined,
     status: mapOrderStatus(o.order_status),
     rejectReason: o.reject_reason || undefined,
@@ -488,6 +495,19 @@ export interface BackendAdminMerchant {
   stores: BackendStorePayload[];
 }
 
+export const paymentApi = {
+  fetchMethods() {
+    return apiRequest<{
+      methods: Array<{
+        code: 'cod' | 'instapay' | 'vodafone_cash';
+        label_ar: string;
+        label_en: string;
+        account: string;
+      }>;
+    }>('/payments/methods/');
+  },
+};
+
 export const marketplaceApi = {
   async fetchAreas(): Promise<Area[]> {
     const raw = await apiRequest<
@@ -544,14 +564,17 @@ export const marketplaceApi = {
     }));
   },
 
-  fetchNearbyStores(params: {
-    latitude: number;
-    longitude: number;
-    radius_km?: number;
-    category?: string;
-    search?: string;
-    sort?: string;
-  }) {
+  fetchNearbyStores(
+    params: {
+      latitude: number;
+      longitude: number;
+      radius_km?: number;
+      category?: string;
+      search?: string;
+      sort?: string;
+    },
+    options?: { signal?: AbortSignal }
+  ) {
     const qs = new URLSearchParams({
       latitude: String(params.latitude),
       longitude: String(params.longitude),
@@ -562,7 +585,8 @@ export const marketplaceApi = {
     if (params.search) qs.set('search', params.search);
     if (params.sort) qs.set('sort', params.sort);
     return apiRequest<PaginatedResponse<BackendStorePayload>>(
-      `/stores/nearby/?${qs.toString()}`
+      `/stores/nearby/?${qs.toString()}`,
+      { signal: options?.signal }
     );
   },
 
@@ -603,10 +627,11 @@ export const marketplaceApi = {
     );
   },
 
-  updateSearchRadius(search_radius_km: number) {
+  updateSearchRadius(search_radius_km: number, options?: { signal?: AbortSignal }) {
     return apiRequest<{ search_radius_km: number }>('/locations/search-radius/', {
       method: 'PATCH',
       body: { search_radius_km },
+      signal: options?.signal,
     });
   },
 
@@ -735,11 +760,21 @@ export const marketplaceApi = {
       floor?: string;
       apartment?: string;
     };
-    payment_method: 'cod';
+    payment_method: 'cod' | 'instapay' | 'vodafone_cash';
+    payment_reference?: string;
     customer_notes?: string;
     idempotency_key?: string;
   }) {
     return apiRequest<BackendOrderPayload>('/orders/', { method: 'POST', body: payload });
+  },
+
+  uploadPaymentReceipt(orderId: string, file: File) {
+    const form = new FormData();
+    form.append('receipt_image', file);
+    return apiRequest<BackendOrderPayload>(`/orders/${orderId}/payment-receipt/`, {
+      method: 'POST',
+      body: form,
+    });
   },
 
   fetchCustomerOrders() {

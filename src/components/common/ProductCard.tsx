@@ -39,8 +39,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   return (
     <div
       className={`bg-white rounded-2xl border transition-all overflow-hidden flex flex-col justify-between ${qtyInCart > 0
-          ? 'border-emerald-500 ring-1 ring-emerald-500/20 shadow-xs'
-          : 'border-[#EAE6E1] hover:border-[#D5CEC6]'
+        ? 'border-emerald-500 ring-1 ring-emerald-500/20 shadow-xs'
+        : 'border-[#EAE6E1] hover:border-[#D5CEC6]'
         }`}
     >
       <div>
@@ -158,6 +158,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     </div>
   );
 };
+
+
+
+
+
 
 
 

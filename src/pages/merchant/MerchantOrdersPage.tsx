@@ -470,6 +470,37 @@ export const MerchantOrdersPage: React.FC = () => {
                     : selectedOrder.deliveryAddressEn}
                 </span>
               </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-[#6E6A66] shrink-0">{t('طريقة الدفع:', 'Payment:')}</span>
+                <span className="font-bold text-[#1C1917]">
+                  {selectedOrder.paymentMethod === 'instapay'
+                    ? t('إنستاباي', 'InstaPay')
+                    : selectedOrder.paymentMethod === 'vodafone_cash'
+                      ? t('فودافون كاش', 'Vodafone Cash')
+                      : t('كاش عند الاستلام', 'Cash on Delivery')}
+                </span>
+              </div>
+              {selectedOrder.paymentReference && (
+                <div className="flex justify-between gap-4">
+                  <span className="text-[#6E6A66] shrink-0">{t('مرجع التحويل:', 'Transfer Ref:')}</span>
+                  <span className="font-bold text-[#1C1917]" dir="ltr">
+                    {selectedOrder.paymentReference}
+                  </span>
+                </div>
+              )}
+              {selectedOrder.paymentReceiptUrl && (
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-[#6E6A66] shrink-0">{t('إيصال التحويل:', 'Receipt:')}</span>
+                  <a
+                    href={selectedOrder.paymentReceiptUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-[#1B8E53] hover:underline"
+                  >
+                    {t('عرض صورة الإيصال', 'View Receipt Image')}
+                  </a>
+                </div>
+              )}
               {selectedOrder.notes && (
                 <div className="pt-1 text-amber-800 font-medium">
                   {t('ملاحظات:', 'Notes:')} {selectedOrder.notes}

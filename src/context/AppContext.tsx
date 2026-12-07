@@ -70,6 +70,10 @@ import {
   inferNearestArea,
 } from '../services/locationService';
 import { markLocationOnboardingCompleted } from '../services/locationOnboarding';
+import {
+  getCachedNearbyStores,
+  setCachedNearbyStores,
+} from '../services/nearbyCache';
 
 const DEMO_STORAGE_KEY = 'gowar_demo_state_v3';
 const UI_PREF_LANG_KEY = 'gowar_ui_lang_v1';
@@ -267,6 +271,8 @@ interface PlaceOrderInput {
   latitude?: number;
   longitude?: number;
   paymentMethod: PaymentMethod;
+  paymentReference?: string;
+  paymentReceiptFile?: File | null;
   notes?: string;
   discount?: number;
   idempotencyKey?: string;
@@ -505,6 +511,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
+  const nearbyAbortRef = useRef<AbortController | null>(null);
+
   const t = useCallback(
     (ar: string, en: string) => pickLang(state.language, ar, en),
     [state.language]
@@ -540,6 +548,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ]);
 
         let nextMerchants = nearbyRes.results.map(mapBackendStoreToMerchant);
+        setCachedNearbyStores(loc.lat, loc.lng, loc.searchRadiusKm, nextMerchants);
         let nextProducts = productsRes.results.map(mapBackendProduct);
         let nextOrders: Order[] | null = null;
         let nextCart: Cart | null = null;
@@ -900,15 +909,60 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       customerLocation: nextLoc,
     }));
 
-    if (IS_BACKEND_API_ENABLED) {
-      if (getStoredApiUser()?.role === 'customer' && getAccessToken()) {
-        try {
-          await marketplaceApi.updateSearchRadius(clamped);
-        } catch (err) {
-          handleApiError(err, 'تعذر حفظ نطاق البحث', 'Failed to save search radius');
-        }
+    if (!IS_BACKEND_API_ENABLED) return;
+
+    // Cancel any in-flight nearby stores request before starting/serving the new radius
+    nearbyAbortRef.current?.abort();
+
+    const cachedMerchants = getCachedNearbyStores(nextLoc.lat, nextLoc.lng, clamped);
+    if (cachedMerchants) {
+      setState((prev) => ({
+        ...prev,
+        merchants: cachedMerchants,
+      }));
+      return;
+    }
+
+    const controller = new AbortController();
+    nearbyAbortRef.current = controller;
+
+    if (getStoredApiUser()?.role === 'customer' && getAccessToken()) {
+      try {
+        await marketplaceApi.updateSearchRadius(clamped, { signal: controller.signal });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        handleApiError(err, 'تعذر حفظ نطاق البحث', 'Failed to save search radius');
       }
-      await refreshFromBackend(nextLoc);
+    }
+
+    try {
+      const nearbyRes = await marketplaceApi.fetchNearbyStores(
+        {
+          latitude: nextLoc.lat,
+          longitude: nextLoc.lng,
+          radius_km: clamped,
+        },
+        { signal: controller.signal }
+      );
+      if (controller.signal.aborted) return;
+
+      const nextMerchants = nearbyRes.results.map(mapBackendStoreToMerchant);
+      setCachedNearbyStores(nextLoc.lat, nextLoc.lng, clamped, nextMerchants);
+      setState((prev) => ({
+        ...prev,
+        merchants: nextMerchants,
+      }));
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      handleApiError(
+        err,
+        'تعذر تحديث المحلات ضمن النطاق الجديد',
+        'Failed to load stores for the selected radius'
+      );
+    } finally {
+      if (nearbyAbortRef.current === controller) {
+        nearbyAbortRef.current = null;
+      }
     }
   };
 
@@ -1191,7 +1245,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             items: res.items.map((i) => ({ productId: i.product_id, quantity: i.quantity })),
           },
         }));
-        showToast(t('تمت الإضافة إلى السلة', 'Added to cart'), 'success');
+        if (typeof window === 'undefined' || window.innerWidth >= 768) {
+          showToast(t('تمت الإضافة إلى السلة', 'Added to cart'), 'success');
+        }
       } catch (err) {
         if (err instanceof ApiClientError && err.code === 'STORE_CONFLICT') {
           const payload = err.errors as { current_store_id?: string; new_store_id?: string };
@@ -1249,7 +1305,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         cart: { merchantId: product.merchantId, items: nextItems },
       };
     });
-    showToast(t('تمت الإضافة إلى السلة', 'Added to cart'), 'success');
+    if (typeof window === 'undefined' || window.innerWidth >= 768) {
+      showToast(t('تمت الإضافة إلى السلة', 'Added to cart'), 'success');
+    }
   };
 
   const confirmReplaceCart = async () => {
@@ -1397,11 +1455,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               latitude: input.latitude ?? state.customerLocation.lat,
               longitude: input.longitude ?? state.customerLocation.lng,
             },
-          payment_method: 'cod',
+          payment_method:
+            input.paymentMethod === 'instapay' || input.paymentMethod === 'vodafone_cash'
+              ? input.paymentMethod
+              : 'cod',
+          payment_reference: input.paymentReference ?? '',
           customer_notes: input.notes ?? '',
           idempotency_key: idemKey,
         });
-        const mapped = mapBackendOrder(created);
+        let finalOrder = created;
+        if (input.paymentReceiptFile) {
+          try {
+            finalOrder = await marketplaceApi.uploadPaymentReceipt(
+              created.id,
+              input.paymentReceiptFile
+            );
+          } catch {
+            // Order is already placed; notify gently if receipt upload failed
+            showToast(
+              t(
+                'تم إرسال الطلب، لكن تعذر رفع صورة الإيصال. يمكنك مشاركتها مع المتجر.',
+                'Order placed, but receipt image upload failed. You can share it with the store.'
+              ),
+              'info'
+            );
+          }
+        }
+        const mapped = mapBackendOrder(finalOrder);
         setState((prev) => ({
           ...prev,
           orders: [mapped, ...prev.orders],

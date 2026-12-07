@@ -6,12 +6,16 @@ import {
   ArrowRight,
   Banknote,
   CheckCircle2,
-  CreditCard,
+  Copy,
+  ImagePlus,
   LogIn,
   MapPin,
   Phone,
   ShoppingBag,
+  Smartphone,
   Truck,
+  Wallet,
+  X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -22,7 +26,8 @@ import {
   getAccessToken,
   getStoredApiUser,
 } from '../../services/apiClient';
-import { marketplaceApi } from '../../services/gowarApi';
+import { marketplaceApi, paymentApi } from '../../services/gowarApi';
+import { validateProductImageFile } from '../../services/catalogLibraryHelpers';
 import {
   calculateDynamicDeliveryFee,
   evaluateStoreAvailability,
@@ -74,7 +79,36 @@ export const CheckoutPage: React.FC = () => {
   const [customerPhone, setCustomerPhone] = useState(activeCustomer.phone);
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [paymentReceiptFile, setPaymentReceiptFile] = useState<File | null>(null);
+  const [paymentReceiptPreview, setPaymentReceiptPreview] = useState<string | null>(null);
+  const [paymentAccounts, setPaymentAccounts] = useState<{
+    instapay: string;
+    vodafone_cash: string;
+  }>({ instapay: '', vodafone_cash: '' });
   const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    if (!IS_BACKEND_API_ENABLED) return;
+    let cancelled = false;
+    paymentApi
+      .fetchMethods()
+      .then((res) => {
+        if (cancelled || !res?.methods) return;
+        const next = { instapay: '', vodafone_cash: '' };
+        for (const m of res.methods) {
+          if (m.code === 'instapay') next.instapay = m.account || '';
+          if (m.code === 'vodafone_cash') next.vodafone_cash = m.account || '';
+        }
+        setPaymentAccounts(next);
+      })
+      .catch(() => {
+        // Ignore; checkout continues cleanly without prefilled account
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [submitting, setSubmitting] = useState(false);
   const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const [backendQuote, setBackendQuote] = useState<{
@@ -246,6 +280,7 @@ export const CheckoutPage: React.FC = () => {
       addressId: chosenAddr?.id ?? null,
       deliveryAddressAr,
       paymentMethod,
+      paymentReference: paymentReference.trim(),
       notes: notes.trim(),
     });
     if (!idempotencyRef.current || idempotencyRef.current.signature !== checkoutSignature) {
@@ -267,6 +302,8 @@ export const CheckoutPage: React.FC = () => {
         deliveryAddressAr,
         deliveryAddressEn,
         paymentMethod,
+        paymentReference: paymentReference.trim() || undefined,
+        paymentReceiptFile,
         notes: notes.trim() || undefined,
         discount,
         idempotencyKey: idempotencyRef.current.key,
@@ -469,7 +506,7 @@ export const CheckoutPage: React.FC = () => {
             <h2 className="text-sm sm:text-base font-extrabold text-[#1C1917]">
               {t('هتدفع إزاي؟', 'Payment Method')}
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label
                 className={`p-4 rounded-xl border-2 cursor-pointer flex items-center gap-3 transition-colors ${
                   paymentMethod === 'cod'
@@ -482,7 +519,7 @@ export const CheckoutPage: React.FC = () => {
                   name="payment"
                   checked={paymentMethod === 'cod'}
                   onChange={() => setPaymentMethod('cod')}
-                  className="accent-[#1B8E53] w-4 h-4"
+                  className="accent-[#1B8E53] w-4 h-4 shrink-0"
                 />
                 <Banknote className="w-5 h-5 text-[#1B8E53] shrink-0" />
                 <div>
@@ -497,7 +534,7 @@ export const CheckoutPage: React.FC = () => {
 
               <label
                 className={`p-4 rounded-xl border-2 cursor-pointer flex items-center gap-3 transition-colors ${
-                  paymentMethod === 'online_demo'
+                  paymentMethod === 'instapay'
                     ? 'border-[#1B8E53] bg-[#E6F5EC]/60'
                     : 'border-[#EAE6E1] hover:bg-[#FAF9F7]'
                 }`}
@@ -505,21 +542,213 @@ export const CheckoutPage: React.FC = () => {
                 <input
                   type="radio"
                   name="payment"
-                  checked={paymentMethod === 'online_demo'}
-                  onChange={() => setPaymentMethod('online_demo')}
-                  className="accent-[#1B8E53] w-4 h-4"
+                  checked={paymentMethod === 'instapay'}
+                  onChange={() => setPaymentMethod('instapay')}
+                  className="accent-[#1B8E53] w-4 h-4 shrink-0"
                 />
-                <CreditCard className="w-5 h-5 text-[#1B8E53] shrink-0" />
+                <Smartphone className="w-5 h-5 text-[#1B8E53] shrink-0" />
                 <div>
                   <span className="block text-sm font-extrabold text-[#1C1917]">
-                    {t('دفع إلكتروني', 'Online Payment')}
+                    {t('إنستاباي', 'InstaPay')}
                   </span>
                   <span className="text-[11px] text-[#6E6A66]">
-                    {t('بطاقة بنكية (تجريبي)', 'Card / Wallet (Demo)')}
+                    {t('تحويل فوري عبر إنستاباي', 'Instant transfer via InstaPay')}
+                  </span>
+                </div>
+              </label>
+
+              <label
+                className={`p-4 rounded-xl border-2 cursor-pointer flex items-center gap-3 transition-colors ${
+                  paymentMethod === 'vodafone_cash'
+                    ? 'border-[#1B8E53] bg-[#E6F5EC]/60'
+                    : 'border-[#EAE6E1] hover:bg-[#FAF9F7]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  checked={paymentMethod === 'vodafone_cash'}
+                  onChange={() => setPaymentMethod('vodafone_cash')}
+                  className="accent-[#1B8E53] w-4 h-4 shrink-0"
+                />
+                <Wallet className="w-5 h-5 text-[#1B8E53] shrink-0" />
+                <div>
+                  <span className="block text-sm font-extrabold text-[#1C1917]">
+                    {t('فودافون كاش', 'Vodafone Cash')}
+                  </span>
+                  <span className="text-[11px] text-[#6E6A66]">
+                    {t('الدفع بمحفظة فودافون كاش', 'Pay with Vodafone Cash wallet')}
                   </span>
                 </div>
               </label>
             </div>
+
+            {(paymentMethod === 'instapay' || paymentMethod === 'vodafone_cash') && (
+              <div className="p-4 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-extrabold text-[#1C1917]">
+                      {paymentMethod === 'instapay'
+                        ? t('بيانات التحويل عبر إنستاباي', 'InstaPay Transfer Details')
+                        : t('بيانات التحويل عبر فودافون كاش', 'Vodafone Cash Transfer Details')}
+                    </div>
+                    <p className="text-[11px] text-[#6E6A66] mt-0.5">
+                      {paymentAccounts[paymentMethod]
+                        ? t(
+                            'حوّل إجمالي الطلب للحساب التالي ثم أدخل رقم المرجع أو رقمك المحوّل منه:',
+                            'Transfer the order total to the account below, then enter your transfer reference or sender number:'
+                          )
+                        : t(
+                            'سيتم تأكيد التحويل المباشر مع المتجر عند استلام الطلب. يمكنك إدخال رقم المرجع أو رقمك المحوّل منه (اختياري):',
+                            'Direct transfer will be confirmed with the store. You may enter your transfer reference or sender number (optional):'
+                          )}
+                    </p>
+                  </div>
+                  {paymentAccounts[paymentMethod] && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(paymentAccounts[paymentMethod]);
+                        showToast(t('تم نسخ بيانات التحويل', 'Transfer account copied'), 'success');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#EAE6E1] text-xs font-bold text-[#1B8E53] hover:border-[#1B8E53]"
+                      dir="ltr"
+                    >
+                      <span>{paymentAccounts[paymentMethod]}</span>
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {store.phone && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[#EAE6E1]">
+                    <div className="flex items-center gap-2 text-xs">
+                      <Phone className="w-4 h-4 text-[#1B8E53] shrink-0" />
+                      <span className="font-bold text-[#6E6A66]">
+                        {t('رقم السوبرماركت:', 'Supermarket Phone:')}
+                      </span>
+                      <a
+                        href={`tel:${store.phone}`}
+                        className="font-extrabold text-[#1C1917] hover:text-[#1B8E53]"
+                        dir="ltr"
+                      >
+                        {store.phone}
+                      </a>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(store.phone);
+                        showToast(t('تم نسخ رقم السوبرماركت', 'Supermarket phone copied'), 'success');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF9F7] border border-[#EAE6E1] text-[11px] font-bold text-[#1B8E53] hover:border-[#1B8E53]"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>{t('نسخ الرقم', 'Copy')}</span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-[11px] text-amber-900 space-y-1">
+                  <div className="font-extrabold">
+                    {t('ملاحظات للعميل:', 'Notes for Customer:')}
+                  </div>
+                  <p>
+                    {t(
+                      '• يرجى إرفاق صورة إيصال التحويل أو كتابة رقم المرجع لتسريع مراجعة وتأكيد الطلب من السوبرماركت.',
+                      '• Please attach the transfer receipt screenshot or enter the reference number so the supermarket can confirm faster.'
+                    )}
+                  </p>
+                  <p>
+                    {t(
+                      '• يمكنك التواصل مباشرة مع السوبرماركت عبر الرقم الموضح أعلاه قبل التحويل لأي استفسار.',
+                      '• You can contact the supermarket directly using the phone number above if you have any questions before transferring.'
+                    )}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#6E6A66] mb-1">
+                    {t(
+                      'رقم مرجع التحويل / رقم الموبايل المحوّل منه (اختياري)',
+                      'Transfer Reference / Sender Mobile (Optional)'
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentReference}
+                    onChange={(e) => setPaymentReference(e.target.value)}
+                    placeholder={
+                      paymentMethod === 'instapay'
+                        ? t('مثال: 010xxxxxxxx أو رقم العملية', 'e.g. 010xxxxxxxx or reference ID')
+                        : t('مثال: 010xxxxxxxx', 'e.g. 010xxxxxxxx')
+                    }
+                    className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#EAE6E1] text-sm focus:outline-none focus:border-[#1B8E53]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#6E6A66] mb-1">
+                    {t(
+                      'صورة إيصال التحويل / لقطة شاشة (اختياري)',
+                      'Transfer Receipt Screenshot (Optional)'
+                    )}
+                  </label>
+                  {paymentReceiptPreview ? (
+                    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white border border-[#EAE6E1]">
+                      <img
+                        src={paymentReceiptPreview}
+                        alt={t('صورة الإيصال', 'Receipt preview')}
+                        className="w-14 h-14 rounded-lg object-cover border border-[#EAE6E1] shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-[#1C1917] truncate">
+                          {paymentReceiptFile?.name}
+                        </p>
+                        <p className="text-[11px] text-[#1B8E53]">
+                          {t('جاهز للإرفاق مع الطلب', 'Ready to attach with order')}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (paymentReceiptPreview) URL.revokeObjectURL(paymentReceiptPreview);
+                          setPaymentReceiptFile(null);
+                          setPaymentReceiptPreview(null);
+                        }}
+                        className="p-1.5 rounded-lg text-[#6E6A66] hover:text-rose-600 hover:bg-rose-50"
+                        aria-label={t('إزالة الصورة', 'Remove image')}
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-dashed border-[#C2E7D2] text-xs font-bold text-[#1B8E53] hover:bg-[#E6F5EC]/50 cursor-pointer transition-colors">
+                      <ImagePlus className="w-4 h-4 shrink-0" />
+                      <span>{t('رفع صورة الإيصال (JPG / PNG / WebP)', 'Upload receipt image (JPG / PNG / WebP)')}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const errMsg = validateProductImageFile(file);
+                          if (errMsg) {
+                            showToast(errMsg, 'error');
+                            e.target.value = '';
+                            return;
+                          }
+                          if (paymentReceiptPreview) URL.revokeObjectURL(paymentReceiptPreview);
+                          setPaymentReceiptFile(file);
+                          setPaymentReceiptPreview(URL.createObjectURL(file));
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Optional Note */}

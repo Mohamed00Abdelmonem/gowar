@@ -3,11 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
-  Compass,
   List,
   Map as MapIcon,
   MapPin,
-  Navigation,
   Search,
   Store as StoreIcon,
   X,
@@ -22,10 +20,11 @@ import { RadiusControl } from '../../components/location/RadiusControl';
 import { NearbyStoresMap } from '../../components/location/NearbyStoresMap';
 import {
   evaluateCoverageSupport,
-  filterStoresByCustomerLocation,
+  filterNearbyStores,
   formatDistanceShort,
   type NearbySortMode,
 } from '../../services/locationService';
+import { scoreSmartMatch } from '../../services/smartSearch';
 import { formatEGP } from '../../utils/i18n';
 
 const QUICK_TERMS_AR = ['لبن', 'بيض', 'جبنة', 'أرز', 'عيش', 'زيت', 'شيبسي', 'مناديل'];
@@ -62,9 +61,6 @@ export const StoresPage: React.FC = () => {
   const deferredQuery = useDeferredValue(query);
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
   const [activeFilter, setActiveFilter] = useState<SimpleFilter>('nearest');
-  const [sortByNearest, setSortByNearest] = useState(false);
-  const [useRadiusFilter, setUseRadiusFilter] = useState(false);
-  const [showRadiusSetting, setShowRadiusSetting] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [locationModalOpen, setLocationModalOpen] = useState(false);
 
@@ -72,63 +68,95 @@ export const StoresPage: React.FC = () => {
 
   const storesInRadius = useMemo(
     () =>
-      filterStoresByCustomerLocation(merchants, customerLocation, {
-        areaId: customerLocation.areaId,
-        optionalRadiusKm: useRadiusFilter ? customerLocation.searchRadiusKm : null,
-        sortMode,
-        strictNearest: sortByNearest,
-      }),
-    [merchants, customerLocation, useRadiusFilter, sortMode, sortByNearest]
+      filterNearbyStores(
+        merchants,
+        customerLocation,
+        customerLocation.searchRadiusKm,
+        sortMode
+      ),
+    [merchants, customerLocation, sortMode]
   );
 
   const filteredStores = useMemo(() => {
-    const q = deferredQuery.trim().toLowerCase();
-    return storesInRadius.filter(({ merchant: m }) => {
+    const q = deferredQuery.trim();
+    const base = storesInRadius.filter(({ merchant: m }) => {
       if (activeFilter === 'open_now' && !m.isOpen) return false;
       if (selectedCategory !== 'all' && !m.categoryIds.includes(selectedCategory)) return false;
-
-      if (!q) return true;
-      const storeMatches =
-        m.nameAr.toLowerCase().includes(q) ||
-        m.nameEn.toLowerCase().includes(q) ||
-        m.addressAr.toLowerCase().includes(q);
-      const hasMatchingProduct = products.some(
-        (p) =>
-          p.merchantId === m.id &&
-          (p.nameAr.toLowerCase().includes(q) || p.nameEn.toLowerCase().includes(q))
-      );
-      const catMatches = categories.some(
-        (c) =>
-          m.categoryIds.includes(c.id) &&
-          (c.nameAr.toLowerCase().includes(q) || c.nameEn.toLowerCase().includes(q))
-      );
-      return storeMatches || hasMatchingProduct || catMatches;
+      return true;
     });
+
+    if (!q) return base;
+
+    const scored = base
+      .map((evaluated, index) => {
+        const { merchant: m } = evaluated;
+        const storeScore = scoreSmartMatch(q, [
+          m.nameAr,
+          m.nameEn,
+          m.addressAr,
+          m.descriptionAr,
+        ]);
+
+        let bestProductScore = 0;
+        for (const p of products) {
+          if (p.merchantId !== m.id) continue;
+          const s = scoreSmartMatch(q, [p.nameAr, p.nameEn, p.descriptionAr]);
+          if (s > bestProductScore) bestProductScore = s;
+        }
+
+        let bestCatScore = 0;
+        for (const c of categories) {
+          if (!m.categoryIds.includes(c.id)) continue;
+          const s = scoreSmartMatch(q, [c.nameAr, c.nameEn]);
+          if (s > bestCatScore) bestCatScore = s;
+        }
+
+        const totalScore =
+          storeScore > 0
+            ? storeScore * 1.2 + bestProductScore * 0.25
+            : Math.max(bestProductScore, bestCatScore * 0.8);
+
+        return { evaluated, totalScore, index };
+      })
+      .filter((entry) => entry.totalScore > 0);
+
+    scored.sort((a, b) => b.totalScore - a.totalScore || a.index - b.index);
+    return scored.map((entry) => entry.evaluated);
   }, [storesInRadius, deferredQuery, activeFilter, selectedCategory, products, categories]);
 
   // Group matching products strictly by store so customers never confuse single-store carts
   const groupedProductsByStore = useMemo(() => {
-    const q = deferredQuery.trim().toLowerCase();
+    const q = deferredQuery.trim();
     if (!q && selectedCategory === 'all') return [];
 
     return filteredStores
       .map((evaluated) => {
         const { merchant: store } = evaluated;
-        const items = products.filter((p) => {
-          if (p.merchantId !== store.id) return false;
-          if (selectedCategory !== 'all' && p.categoryId !== selectedCategory) return false;
-          if (!q) return true;
-          const cat = categories.find((c) => c.id === p.categoryId);
-          const catMatches =
-            cat &&
-            (cat.nameAr.toLowerCase().includes(q) || cat.nameEn.toLowerCase().includes(q));
-          return (
-            p.nameAr.toLowerCase().includes(q) ||
-            p.nameEn.toLowerCase().includes(q) ||
-            Boolean(catMatches)
-          );
-        });
-        return { evaluated, items };
+        const matched = products
+          .filter((p) => {
+            if (p.merchantId !== store.id) return false;
+            if (selectedCategory !== 'all' && p.categoryId !== selectedCategory) return false;
+            return true;
+          })
+          .map((p) => {
+            if (!q) return { product: p, score: 1 };
+            const cat = categories.find((c) => c.id === p.categoryId);
+            const score = scoreSmartMatch(q, [
+              p.nameAr,
+              p.nameEn,
+              p.descriptionAr,
+              cat?.nameAr,
+              cat?.nameEn,
+            ]);
+            return { product: p, score };
+          })
+          .filter((entry) => entry.score > 0);
+
+        if (q) {
+          matched.sort((a, b) => b.score - a.score);
+        }
+
+        return { evaluated, items: matched.map((entry) => entry.product) };
       })
       .filter((group) => group.items.length > 0);
   }, [deferredQuery, selectedCategory, filteredStores, products, categories]);
@@ -256,19 +284,14 @@ export const StoresPage: React.FC = () => {
           ))}
         </div>
 
-        {/* Simple Filter Chips + Optional Distance Setting */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#EAE6E1]">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Simple Filter Chips (hidden while searching) */}
+        {!query.trim() && (
+          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#EAE6E1]">
             {filterChips.map((chip) => (
               <button
                 key={chip.id}
                 type="button"
-                onClick={() => {
-                  setActiveFilter(chip.id);
-                  if (chip.id === 'nearest') {
-                    setSortByNearest(true);
-                  }
-                }}
+                onClick={() => setActiveFilter(chip.id)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors min-h-[38px] ${
                   activeFilter === chip.id
                     ? 'bg-[#1B8E53] text-white border-[#1B8E53]'
@@ -279,47 +302,11 @@ export const StoresPage: React.FC = () => {
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (showRadiusSetting) {
-                setShowRadiusSetting(false);
-              } else {
-                setUseRadiusFilter(true);
-                setShowRadiusSetting(true);
-              }
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors min-h-[38px] ${
-              useRadiusFilter
-                ? 'bg-[#E6F5EC] text-[#1B8E53] border-[#C2E7D2]'
-                : 'bg-[#FAF9F7] text-[#6E6A66] border-[#EAE6E1] hover:border-[#1B8E53]'
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5" />
-            <span>{t('نطاق المسافة (اختياري)', 'Distance Filter (Optional)')}</span>
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* Optional Customer Search Radius Control (hidden from main view by default) */}
-      {showRadiusSetting && (
-        <div className="space-y-2">
-          <RadiusControl matchingCount={filteredStores.length} />
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => {
-                setUseRadiusFilter(false);
-                setShowRadiusSetting(false);
-              }}
-              className="text-xs font-bold text-[#6E6A66] hover:text-[#1C1917] underline"
-            >
-              {t('إلغاء فلتر المسافة وعرض كل محلات المنطقة', 'Disable distance filter & show all area stores')}
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Customer Search Radius Control */}
+      <RadiusControl matchingCount={filteredStores.length} />
 
       {/* Map View */}
       {viewMode === 'map' && <NearbyStoresMap stores={filteredStores} />}
@@ -417,27 +404,13 @@ export const StoresPage: React.FC = () => {
 
       {/* Stores Directory */}
       <section className="space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center justify-between">
           <h2 className="text-lg font-extrabold text-[#1C1917]">
             {t('المحلات المتاحة', 'Available Stores')} ({filteredStores.length})
           </h2>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSortByNearest((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition-colors ${
-                sortByNearest
-                  ? 'bg-[#1B8E53] text-white border-[#1B8E53]'
-                  : 'bg-white text-[#1C1917] border-[#EAE6E1] hover:border-[#1B8E53]'
-              }`}
-            >
-              <Navigation className="w-3.5 h-3.5" />
-              <span>{t('الأقرب', 'Nearest')}</span>
-            </button>
-            <span className="text-[11px] text-[#6E6A66] hidden sm:inline">
-              {t('المسافات محسوبة بشكل تقريبي من موقعك', 'Distances are approximate straight-line')}
-            </span>
-          </div>
+          <span className="text-[11px] text-[#6E6A66]">
+            {t('المسافات محسوبة بشكل تقريبي من موقعك', 'Distances are approximate straight-line')}
+          </span>
         </div>
 
         {filteredStores.length === 0 ? (

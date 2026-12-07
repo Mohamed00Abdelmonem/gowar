@@ -4,6 +4,8 @@ from apps.common.models import UUIDTimeStampedModel
 
 class PaymentMethodChoices(models.TextChoices):
     COD = "cod", "Cash on Delivery"
+    INSTAPAY = "instapay", "InstaPay"
+    VODAFONE_CASH = "vodafone_cash", "Vodafone Cash"
 
 
 class PaymentStatusChoices(models.TextChoices):
@@ -35,6 +37,9 @@ class PaymentTransaction(UUIDTimeStampedModel):
     currency = models.CharField(max_length=10, default="EGP")
     provider_name = models.CharField(max_length=40, default="cash_on_delivery")
     provider_reference = models.CharField(max_length=120, blank=True)
+    receipt_image = models.ImageField(
+        upload_to="payments/receipts/", null=True, blank=True
+    )
     paid_at = models.DateTimeField(null=True, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
 

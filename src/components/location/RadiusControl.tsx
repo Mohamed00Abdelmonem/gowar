@@ -1,11 +1,15 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Compass, Minus, Plus } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
+  clampSearchRadiusKm,
   MAX_SEARCH_RADIUS_KM,
   MIN_SEARCH_RADIUS_KM,
   QUICK_RADIUS_OPTIONS,
 } from '../../services/locationService';
+
+const SLIDER_DEBOUNCE_MS = 400;
+const PRESET_DEBOUNCE_MS = 150;
 
 interface RadiusControlProps {
   matchingCount: number;
@@ -17,7 +21,57 @@ export const RadiusControl: React.FC<RadiusControlProps> = ({
   compact = false,
 }) => {
   const { language, t, customerLocation, setSearchRadiusKm } = useApp();
-  const radiusKm = customerLocation.searchRadiusKm;
+  const committedRadiusKm = customerLocation.searchRadiusKm;
+
+  // Decoupled UI state so slider drag and +/- buttons respond instantaneously
+  const [radiusUI, setRadiusUI] = useState<number>(committedRadiusKm);
+  const debounceTimerRef = useRef<number | null>(null);
+  const lastDispatchedRadiusRef = useRef<number>(committedRadiusKm);
+
+  useEffect(() => {
+    setRadiusUI(committedRadiusKm);
+    lastDispatchedRadiusRef.current = committedRadiusKm;
+  }, [committedRadiusKm]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleRadiusCommit = (nextRadius: number, delayMs: number) => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+    }
+
+    if (nextRadius === lastDispatchedRadiusRef.current) {
+      return;
+    }
+
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      if (nextRadius === lastDispatchedRadiusRef.current) return;
+      lastDispatchedRadiusRef.current = nextRadius;
+      void setSearchRadiusKm(nextRadius);
+    }, delayMs);
+  };
+
+  const handleContinuousAdjust = (rawRadius: number) => {
+    const next = clampSearchRadiusKm(rawRadius);
+    setRadiusUI(next);
+    scheduleRadiusCommit(next, SLIDER_DEBOUNCE_MS);
+  };
+
+  const handlePresetClick = (presetKm: number) => {
+    const next = clampSearchRadiusKm(presetKm);
+    if (next === radiusUI && next === lastDispatchedRadiusRef.current) {
+      return;
+    }
+    setRadiusUI(next);
+    scheduleRadiusCommit(next, PRESET_DEBOUNCE_MS);
+  };
 
   return (
     <div className="bg-white rounded-2xl border border-[#EAE6E1] p-3.5 sm:p-4 space-y-3 shadow-2xs">
@@ -30,7 +84,7 @@ export const RadiusControl: React.FC<RadiusControlProps> = ({
             <div className="text-xs sm:text-sm font-extrabold text-[#1C1917]">
               {t('نطاق البحث', 'Search Radius')} —{' '}
               <span className="text-[#1B8E53]">
-                {t(`عرض المحلات ضمن ${radiusKm} كم`, `Show stores within ${radiusKm} KM`)}
+                {t(`عرض المحلات ضمن ${radiusUI} كم`, `Show stores within ${radiusUI} KM`)}
               </span>
             </div>
             {!compact && (
@@ -53,8 +107,8 @@ export const RadiusControl: React.FC<RadiusControlProps> = ({
       <div className="flex items-center gap-2.5">
         <button
           type="button"
-          onClick={() => setSearchRadiusKm(radiusKm - 1)}
-          disabled={radiusKm <= MIN_SEARCH_RADIUS_KM}
+          onClick={() => handleContinuousAdjust(radiusUI - 1)}
+          disabled={radiusUI <= MIN_SEARCH_RADIUS_KM}
           className="w-8 h-8 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] flex items-center justify-center text-[#1C1917] hover:border-[#1B8E53] disabled:opacity-40 shrink-0"
           aria-label={t('تقليل نطاق البحث', 'Decrease radius')}
         >
@@ -66,16 +120,16 @@ export const RadiusControl: React.FC<RadiusControlProps> = ({
           min={MIN_SEARCH_RADIUS_KM}
           max={MAX_SEARCH_RADIUS_KM}
           step={1}
-          value={radiusKm}
-          onChange={(e) => setSearchRadiusKm(Number(e.target.value))}
+          value={radiusUI}
+          onChange={(e) => handleContinuousAdjust(Number(e.target.value))}
           aria-label={t('نطاق البحث بالكيلومتر', 'Search radius in kilometers')}
           className="flex-1 accent-[#1B8E53] h-2 bg-[#F5F2EE] rounded-lg cursor-pointer"
         />
 
         <button
           type="button"
-          onClick={() => setSearchRadiusKm(radiusKm + 1)}
-          disabled={radiusKm >= MAX_SEARCH_RADIUS_KM}
+          onClick={() => handleContinuousAdjust(radiusUI + 1)}
+          disabled={radiusUI >= MAX_SEARCH_RADIUS_KM}
           className="w-8 h-8 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] flex items-center justify-center text-[#1C1917] hover:border-[#1B8E53] disabled:opacity-40 shrink-0"
           aria-label={t('زيادة نطاق البحث', 'Increase radius')}
         >
@@ -83,19 +137,19 @@ export const RadiusControl: React.FC<RadiusControlProps> = ({
         </button>
 
         <span className="min-w-[54px] text-center px-2.5 py-1 rounded-xl bg-[#1C1917] text-white text-xs font-extrabold shrink-0">
-          {radiusKm} {language === 'ar' ? 'كم' : 'KM'}
+          {radiusUI} {language === 'ar' ? 'كم' : 'KM'}
         </span>
       </div>
 
       {/* Quick Preset Pills */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         {QUICK_RADIUS_OPTIONS.map((km) => {
-          const active = radiusKm === km;
+          const active = radiusUI === km;
           return (
             <button
               key={km}
               type="button"
-              onClick={() => setSearchRadiusKm(km)}
+              onClick={() => handlePresetClick(km)}
               className={`px-3 py-1 rounded-full text-xs font-bold border whitespace-nowrap transition-colors shrink-0 ${
                 active
                   ? 'bg-[#1B8E53] text-white border-[#1B8E53]'

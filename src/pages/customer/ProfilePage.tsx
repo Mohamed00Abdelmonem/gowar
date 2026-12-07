@@ -16,7 +16,6 @@ export const ProfilePage: React.FC = () => {
     activeCustomer,
     updateCustomerProfile,
     orders,
-    toggleLanguage,
     refreshFromBackend,
     showToast,
   } = useApp();
@@ -217,14 +216,7 @@ export const ProfilePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#EAE6E1]">
-          <button
-            type="button"
-            onClick={toggleLanguage}
-            className="px-4 py-2.5 rounded-xl border border-[#EAE6E1] text-xs font-bold text-[#1C1917] hover:bg-[#FAF9F7]"
-          >
-            {t('تغيير لغة الواجهة إلى الإنجليزية', 'Switch Language to Arabic')}
-          </button>
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-[#EAE6E1]">
           <button
             type="submit"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1B8E53] hover:bg-[#147242] text-white text-xs font-bold"

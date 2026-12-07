@@ -12,7 +12,7 @@ export type OrderStatus =
   | 'delivered'
   | 'cancelled';
 
-export type PaymentMethod = 'cod' | 'online_demo';
+export type PaymentMethod = 'cod' | 'instapay' | 'vodafone_cash' | 'online_demo';
 
 export interface Area {
   id: string;
@@ -162,6 +162,8 @@ export interface Order {
   commissionRate: number;
   platformCommission: number;
   paymentMethod: PaymentMethod;
+  paymentReference?: string;
+  paymentReceiptUrl?: string;
   notes?: string;
   status: OrderStatus;
   rejectReason?: string;

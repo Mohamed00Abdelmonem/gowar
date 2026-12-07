@@ -349,6 +349,8 @@ class PlatformSettingsSerializer(serializers.ModelSerializer):
             "currency",
             "support_phone",
             "support_email",
+            "instapay_address",
+            "vodafone_cash_number",
             "auto_approve_merchants",
             "notify_on_new_order",
             "notify_on_low_stock",
