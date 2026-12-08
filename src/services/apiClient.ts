@@ -159,15 +159,28 @@ export function clearAuthTokens(): void {
   }
 }
 
-let refreshPromise: Promise<string | null> | null = null;
+export const SESSION_EXPIRED_EVENT = 'gowar:session-expired';
 
-async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+function notifySessionExpired(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+  }
+}
+
+interface RefreshResult {
+  access: string | null;
+  invalidSession: boolean;
+}
+
+let refreshPromise: Promise<RefreshResult> | null = null;
+
+async function refreshAccessTokenSingleFlight(): Promise<RefreshResult> {
   if (refreshPromise) return refreshPromise;
 
   const refresh = getRefreshToken();
-  if (!refresh) return null;
+  if (!refresh) return { access: null, invalidSession: true };
 
-  refreshPromise = (async () => {
+  refreshPromise = (async (): Promise<RefreshResult> => {
     try {
       const res = await fetch(`${API_BASE_URL}/auth/refresh/`, {
         method: 'POST',
@@ -175,17 +188,22 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
         body: JSON.stringify({ refresh }),
       });
       if (!res.ok) {
-        clearAuthTokens();
-        return null;
+        if (res.status === 401 || res.status === 403) {
+          clearAuthTokens();
+          notifySessionExpired();
+          return { access: null, invalidSession: true };
+        }
+        return { access: null, invalidSession: false };
       }
       const data = (await res.json()) as { access: string; refresh?: string };
       localStorage.setItem(ACCESS_KEY, data.access);
       if (data.refresh) {
         localStorage.setItem(REFRESH_KEY, data.refresh);
       }
-      return data.access;
+      return { access: data.access, invalidSession: false };
     } catch {
-      return null;
+      // Transient network error: preserve tokens so user isn't logged out on brief offline blip
+      return { access: null, invalidSession: false };
     } finally {
       refreshPromise = null;
     }
@@ -286,12 +304,20 @@ export async function apiRequest<T>(
   }
 
   if (response.status === 401 && !skipAuth && retryOn401 && getRefreshToken()) {
-    const nextToken = await refreshAccessTokenSingleFlight();
-    if (nextToken) {
+    const refreshResult = await refreshAccessTokenSingleFlight();
+    if (refreshResult.access) {
       return apiRequest<T>(path, { ...options, retryOn401: false });
     }
-    clearAuthTokens();
-    throw new ApiClientError('انتهت صلاحية الجلسة، يرجى تسجيل الدخول مرة أخرى.', 401, 'SESSION_EXPIRED');
+    if (refreshResult.invalidSession) {
+      clearAuthTokens();
+      notifySessionExpired();
+      throw new ApiClientError('انتهت صلاحية الجلسة، يرجى تسجيل الدخول مرة أخرى.', 401, 'SESSION_EXPIRED');
+    }
+    throw new ApiClientError(
+      'في مشكلة في الاتصال بالإنترنت. راجع اتصالك وحاول تاني.',
+      0,
+      'NETWORK_ERROR'
+    );
   }
 
   let data: unknown = null;

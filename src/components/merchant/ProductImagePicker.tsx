@@ -115,7 +115,10 @@ export const ProductImagePicker: React.FC<ProductImagePickerProps> = ({
   );
 
   useEffect(() => {
-    void loadLibraryItems(1, false);
+    const timer = window.setTimeout(() => {
+      void loadLibraryItems(1, false);
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [loadLibraryItems]);
 
   const scrollStrip = (dir: 'prev' | 'next') => {

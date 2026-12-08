@@ -94,7 +94,7 @@ class Order(UUIDTimeStampedModel):
     delivery_trip_arrived_at = models.DateTimeField(null=True, blank=True)
     delivery_trip_cancelled_at = models.DateTimeField(null=True, blank=True)
     delivery_cancel_reason = models.CharField(max_length=255, blank=True)
-    delivered_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True, db_index=True)
     delivered_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

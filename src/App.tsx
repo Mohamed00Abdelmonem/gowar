@@ -14,6 +14,7 @@ import { PwaInstallModal } from './components/pwa/PwaInstallModal';
 import { PwaLaunchSplash } from './components/pwa/PwaLaunchSplash';
 import { PushNotificationPrompt } from './components/notifications/PushNotificationPrompt';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 // Eagerly loaded customer shell + home for fast initial mobile paint
 import { CustomerLayout } from './layouts/CustomerLayout';
@@ -123,11 +124,12 @@ const isDeliverySubdomain =
 
 export function App() {
   return (
-    <AppProvider>
-      <BrowserRouter>
-        <ScrollToTop />
-        <PwaRouteCoordinator />
-        <Suspense fallback={<RouteFallback />}>
+    <ErrorBoundary>
+      <AppProvider>
+        <BrowserRouter>
+          <ScrollToTop />
+          <PwaRouteCoordinator />
+          <Suspense fallback={<RouteFallback />}>
         <Routes>
           {isDeliverySubdomain && (
             <Route path="/" element={<Navigate to="/delivery" replace />} />
@@ -235,6 +237,7 @@ export function App() {
         <PwaLaunchSplash />
       </BrowserRouter>
     </AppProvider>
+    </ErrorBoundary>
   );
 }
 

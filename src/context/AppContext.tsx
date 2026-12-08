@@ -45,6 +45,7 @@ import {
   formatApiErrorMessage,
   getAccessToken,
   getStoredApiUser,
+  SESSION_EXPIRED_EVENT,
 } from '../services/apiClient';
 import {
   authApi,
@@ -55,6 +56,8 @@ import {
   marketplaceApi,
   type BackendCommissionRecord,
   type BackendInventoryMovement,
+  type BackendProductPayload,
+  type BackendStorePayload,
   type MerchantRegisterPayload,
 } from '../services/gowarApi';
 import { pickLang } from '../utils/i18n';
@@ -335,6 +338,8 @@ interface AppContextValue {
     payload: MerchantRegisterPayload
   ) => Promise<{ ok: true; message: string } | { ok: false; error: string }>;
   logoutPortal: () => Promise<void>;
+  logoutDemoCustomer: () => void;
+  loginDemoCustomer: (info?: { nameAr?: string; phone?: string; email?: string }) => void;
   refreshFromBackend: () => Promise<void>;
 
   showToast: (message: string, type?: ToastMessage['type']) => void;
@@ -536,19 +541,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const effectiveRole = roleOverride ?? authSession?.role ?? apiUser?.role ?? null;
 
       try {
+        const isPortalUser = effectiveRole === 'merchant' || effectiveRole === 'admin';
         const [areasRes, categoriesRes, nearbyRes, productsRes] = await Promise.all([
           marketplaceApi.fetchAreas(),
           marketplaceApi.fetchCategories(),
-          marketplaceApi.fetchNearbyStores({
-            latitude: loc.lat,
-            longitude: loc.lng,
-            radius_km: loc.searchRadiusKm,
-          }),
-          marketplaceApi.fetchProducts(),
+          isPortalUser
+            ? Promise.resolve({ results: [] as BackendStorePayload[] })
+            : marketplaceApi.fetchNearbyStores({
+                latitude: loc.lat,
+                longitude: loc.lng,
+                radius_km: loc.searchRadiusKm,
+              }),
+          isPortalUser
+            ? Promise.resolve({ results: [] as BackendProductPayload[] })
+            : marketplaceApi.fetchProducts(),
         ]);
 
         let nextMerchants = nearbyRes.results.map(mapBackendStoreToMerchant);
-        setCachedNearbyStores(loc.lat, loc.lng, loc.searchRadiusKm, nextMerchants);
+        if (!isPortalUser) {
+          setCachedNearbyStores(loc.lat, loc.lng, loc.searchRadiusKm, nextMerchants);
+        }
         let nextProducts = productsRes.results.map(mapBackendProduct);
         let nextOrders: Order[] | null = null;
         let nextCart: Cart | null = null;
@@ -779,7 +791,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (document.visibilityState === 'visible') {
         void poll();
       }
-    }, 1500);
+    }, 5000);
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
@@ -791,16 +803,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         void poll();
       }
     };
+    const handleSessionExpired = () => {
+      clearDemoSession();
+      setAuthSession(null);
+    };
 
     window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
     navigator.serviceWorker?.addEventListener?.('message', handleSwMessage);
 
     return () => {
       window.clearInterval(id);
       window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       navigator.serviceWorker?.removeEventListener?.('message', handleSwMessage);
+      nearbyAbortRef.current?.abort();
     };
   }, [authSession?.role, showToast, state.language]);
 
@@ -808,33 +827,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const toggleLanguage = () =>
     setState((prev) => ({ ...prev, language: prev.language === 'ar' ? 'en' : 'ar' }));
 
-  const setSelectedAreaId = (selectedAreaId: string) =>
-    setState((prev) => {
-      const area = prev.areas.find((a) => a.id === selectedAreaId);
-      const coords = area?.coordinates ?? {
-        lat: prev.customerLocation.lat,
-        lng: prev.customerLocation.lng,
-      };
-      const nextLoc: CustomerLocationState = {
-        ...prev.customerLocation,
-        lat: coords.lat,
-        lng: coords.lng,
-        areaId: selectedAreaId,
-        formattedAddressAr: area ? `${area.nameAr}، ${area.cityAr}` : prev.customerLocation.formattedAddressAr,
-        formattedAddressEn: area ? `${area.nameEn}, ${area.cityEn}` : prev.customerLocation.formattedAddressEn,
-        selectedAddressId: null,
-        source: 'area',
-        updatedAt: new Date().toISOString(),
-      };
-      if (IS_BACKEND_API_ENABLED) {
-        void refreshFromBackend(nextLoc);
-      }
-      return {
-        ...prev,
-        selectedAreaId,
-        customerLocation: nextLoc,
-      };
-    });
+  const setSelectedAreaId = (selectedAreaId: string) => {
+    const area = state.areas.find((a) => a.id === selectedAreaId);
+    const coords = area?.coordinates ?? {
+      lat: state.customerLocation.lat,
+      lng: state.customerLocation.lng,
+    };
+    const nextLoc: CustomerLocationState = {
+      ...state.customerLocation,
+      lat: coords.lat,
+      lng: coords.lng,
+      areaId: selectedAreaId,
+      formattedAddressAr: area ? `${area.nameAr}، ${area.cityAr}` : state.customerLocation.formattedAddressAr,
+      formattedAddressEn: area ? `${area.nameEn}, ${area.cityEn}` : state.customerLocation.formattedAddressEn,
+      selectedAddressId: null,
+      source: 'area',
+      updatedAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      selectedAreaId,
+      customerLocation: nextLoc,
+    }));
+    if (IS_BACKEND_API_ENABLED) {
+      void refreshFromBackend(nextLoc);
+    }
+  };
 
   const confirmCustomerLocation = async (input: {
     lat: number;
@@ -969,19 +987,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setActiveMerchantId = (activeMerchantId: string) =>
     setState((prev) => ({ ...prev, activeMerchantId }));
 
+  const guestFallbackCustomer: Customer = {
+    id: 'guest',
+    nameAr: 'زائر',
+    nameEn: 'Guest',
+    phone: '',
+    email: '',
+    status: 'active',
+    joinedAt: '',
+    favoriteMerchantIds: [],
+    addresses: [],
+  };
+
   const activeCustomer =
-    state.customers.find((c) => c.id === state.activeCustomerId) ??
-    state.customers[0] ?? {
-      id: 'guest',
-      nameAr: 'زائر',
-      nameEn: 'Guest',
-      phone: '',
-      email: '',
-      status: 'active',
-      joinedAt: '',
-      favoriteMerchantIds: [],
-      addresses: [],
-    };
+    state.activeCustomerId === 'guest'
+      ? guestFallbackCustomer
+      : (state.customers.find((c) => c.id === state.activeCustomerId) ??
+        state.customers[0] ??
+        guestFallbackCustomer);
 
   const scopedMerchantId =
     authSession?.role === 'merchant' && authSession.merchantId
@@ -1158,6 +1181,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     showToast(msg, 'success');
     return { ok: true, message: msg };
+  };
+
+  const logoutDemoCustomer = () => {
+    setState((prev) => ({
+      ...prev,
+      activeCustomerId: 'guest',
+    }));
+  };
+
+  const loginDemoCustomer = (info?: { nameAr?: string; phone?: string; email?: string }) => {
+    setState((prev) => {
+      const targetId = prev.customers[0]?.id ?? 'cust-1';
+      if (!info?.nameAr && !info?.phone && !info?.email) {
+        return { ...prev, activeCustomerId: targetId };
+      }
+      return {
+        ...prev,
+        activeCustomerId: targetId,
+        customers: prev.customers.map((c) =>
+          c.id !== targetId
+            ? c
+            : {
+                ...c,
+                ...(info.nameAr ? { nameAr: info.nameAr, nameEn: info.nameAr } : {}),
+                ...(info.phone ? { phone: info.phone } : {}),
+                ...(info.email ? { email: info.email } : {}),
+              }
+        ),
+      };
+    });
   };
 
   const logoutPortal = async () => {
@@ -2693,6 +2746,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loginPortal,
         registerMerchantPortal,
         logoutPortal,
+        logoutDemoCustomer,
+        loginDemoCustomer,
         refreshFromBackend,
         showToast,
         dismissToast,

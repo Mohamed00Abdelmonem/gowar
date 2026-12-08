@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useDeferredValue, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -17,7 +17,10 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { SafeImage } from '../../components/common/SafeImage';
 import { LocationPickerModal } from '../../components/location/LocationPickerModal';
 import { RadiusControl } from '../../components/location/RadiusControl';
-import { NearbyStoresMap } from '../../components/location/NearbyStoresMap';
+
+const NearbyStoresMap = lazy(() =>
+  import('../../components/location/NearbyStoresMap').then((m) => ({ default: m.NearbyStoresMap }))
+);
 import {
   evaluateCoverageSupport,
   filterNearbyStores,
@@ -77,6 +80,16 @@ export const StoresPage: React.FC = () => {
     [merchants, customerLocation, sortMode]
   );
 
+  const productsByMerchant = useMemo(() => {
+    const map = new Map<string, typeof products>();
+    for (const p of products) {
+      const list = map.get(p.merchantId);
+      if (list) list.push(p);
+      else map.set(p.merchantId, [p]);
+    }
+    return map;
+  }, [products]);
+
   const filteredStores = useMemo(() => {
     const q = deferredQuery.trim();
     const base = storesInRadius.filter(({ merchant: m }) => {
@@ -98,8 +111,8 @@ export const StoresPage: React.FC = () => {
         ]);
 
         let bestProductScore = 0;
-        for (const p of products) {
-          if (p.merchantId !== m.id) continue;
+        const storeProducts = productsByMerchant.get(m.id) ?? [];
+        for (const p of storeProducts) {
           const s = scoreSmartMatch(q, [p.nameAr, p.nameEn, p.descriptionAr]);
           if (s > bestProductScore) bestProductScore = s;
         }
@@ -122,7 +135,7 @@ export const StoresPage: React.FC = () => {
 
     scored.sort((a, b) => b.totalScore - a.totalScore || a.index - b.index);
     return scored.map((entry) => entry.evaluated);
-  }, [storesInRadius, deferredQuery, activeFilter, selectedCategory, products, categories]);
+  }, [storesInRadius, deferredQuery, activeFilter, selectedCategory, productsByMerchant, categories]);
 
   // Group matching products strictly by store so customers never confuse single-store carts
   const groupedProductsByStore = useMemo(() => {
@@ -132,9 +145,9 @@ export const StoresPage: React.FC = () => {
     return filteredStores
       .map((evaluated) => {
         const { merchant: store } = evaluated;
-        const matched = products
+        const storeProducts = productsByMerchant.get(store.id) ?? [];
+        const matched = storeProducts
           .filter((p) => {
-            if (p.merchantId !== store.id) return false;
             if (selectedCategory !== 'all' && p.categoryId !== selectedCategory) return false;
             return true;
           })
@@ -309,7 +322,17 @@ export const StoresPage: React.FC = () => {
       <RadiusControl matchingCount={filteredStores.length} />
 
       {/* Map View */}
-      {viewMode === 'map' && <NearbyStoresMap stores={filteredStores} />}
+      {viewMode === 'map' && (
+        <Suspense
+          fallback={
+            <div className="h-[380px] rounded-2xl border border-[#EAE6E1] bg-white flex items-center justify-center text-xs font-bold text-[#6E6A66]">
+              {t('جاري تحميل الخريطة...', 'Loading map...')}
+            </div>
+          }
+        >
+          <NearbyStoresMap stores={filteredStores} />
+        </Suspense>
+      )}
 
       {/* Grouped Product Search Results (List mode or below map when searching) */}
       {groupedProductsByStore.length > 0 && (

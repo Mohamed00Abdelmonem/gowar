@@ -608,7 +608,7 @@ export const CheckoutPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard?.writeText(paymentAccounts[paymentMethod]);
+                        void navigator.clipboard?.writeText(paymentAccounts[paymentMethod]).catch(() => undefined);
                         showToast(t('تم نسخ بيانات التحويل', 'Transfer account copied'), 'success');
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#EAE6E1] text-xs font-bold text-[#1B8E53] hover:border-[#1B8E53]"
@@ -638,7 +638,7 @@ export const CheckoutPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard?.writeText(store.phone);
+                        void navigator.clipboard?.writeText(store.phone).catch(() => undefined);
                         showToast(t('تم نسخ رقم السوبرماركت', 'Supermarket phone copied'), 'success');
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF9F7] border border-[#EAE6E1] text-[11px] font-bold text-[#1B8E53] hover:border-[#1B8E53]"

@@ -269,8 +269,15 @@ class CompletePhoneView(APIView):
     def post(self, request):
         serializer = CompletePhoneSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
-        request.user.phone_number = serializer.validated_data["phone_number"]
-        request.user.save(update_fields=["phone_number"])
+        try:
+            with transaction.atomic():
+                request.user.phone_number = serializer.validated_data["phone_number"]
+                request.user.save(update_fields=["phone_number"])
+        except IntegrityError:
+            return Response(
+                {"phone_number": ["يوجد حساب مسجل بالفعل برقم الموبايل هذا."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(UserProfileSerializer(request.user).data)
 
 
@@ -283,7 +290,8 @@ class PasswordResetConfirmView(APIView):
         serializer = PasswordResetConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         token_obj = (
-            PasswordResetToken.objects.select_related("user")
+            PasswordResetToken.objects.select_for_update()
+            .select_related("user")
             .filter(token=serializer.validated_data["token"])
             .first()
         )

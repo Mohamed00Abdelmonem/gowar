@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ClipboardList, Heart, LayoutDashboard, LogIn, LogOut, MapPin, Save, Truck, User } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -17,12 +17,17 @@ export const ProfilePage: React.FC = () => {
     updateCustomerProfile,
     orders,
     refreshFromBackend,
+    logoutPortal,
+    logoutDemoCustomer,
     showToast,
   } = useApp();
 
   const apiUser = getStoredApiUser();
   const effectiveRole = authSession?.role ?? apiUser?.role ?? null;
   const isBackendCustomer = IS_BACKEND_API_ENABLED && apiUser?.role === 'customer';
+  const isSignedIn = Boolean(
+    authSession || isBackendCustomer || (!IS_BACKEND_API_ENABLED && activeCustomer.id !== 'guest')
+  );
   const isMerchantUser = effectiveRole === 'merchant';
   const isApprovedMerchant =
     !IS_BACKEND_API_ENABLED ||
@@ -33,6 +38,13 @@ export const ProfilePage: React.FC = () => {
   const [nameEn, setNameEn] = useState(activeCustomer.nameEn);
   const [phone, setPhone] = useState(activeCustomer.phone);
   const [email, setEmail] = useState(activeCustomer.email);
+
+  useEffect(() => {
+    setNameAr(activeCustomer.nameAr);
+    setNameEn(activeCustomer.nameEn);
+    setPhone(activeCustomer.phone);
+    setEmail(activeCustomer.email);
+  }, [activeCustomer.id, activeCustomer.nameAr, activeCustomer.nameEn, activeCustomer.phone, activeCustomer.email]);
 
   const myOrdersCount = orders.filter((o) => o.customerId === activeCustomer.id).length;
 
@@ -79,12 +91,18 @@ export const ProfilePage: React.FC = () => {
             </span>
           )}
 
-          {isBackendCustomer ? (
+          {isSignedIn ? (
             <button
               type="button"
               onClick={async () => {
-                await authApi.logout();
-                await refreshFromBackend();
+                if (authSession) {
+                  await logoutPortal();
+                } else if (isBackendCustomer) {
+                  await authApi.logout();
+                  await refreshFromBackend();
+                } else {
+                  logoutDemoCustomer();
+                }
                 showToast(t('تم تسجيل الخروج', 'Signed out'), 'info');
               }}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold"

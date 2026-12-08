@@ -177,29 +177,31 @@ export const CustomerLayout: React.FC = () => {
             </div>
           </div>
 
-          {/* Mobile Delivery Location Bar */}
-          <div className="mt-2.5 md:hidden">
-            <button
-              type="button"
-              onClick={() => setLocationModalOpen(true)}
-              className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FAF9F7] hover:bg-[#E6F5EC] border border-[#EAE6E1] text-start transition-colors min-w-0"
-            >
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <MapPin className="w-4 h-4 text-[#1B8E53] shrink-0" />
-                <div className="min-w-0 flex-1 flex items-center gap-1.5">
-                  <span className="text-xs text-[#6E6A66] shrink-0">
-                    {t('التوصيل إلى:', 'Deliver to:')}
-                  </span>
-                  <span className="text-xs font-extrabold text-[#1C1917] truncate">
-                    {addressLabel}
-                  </span>
+          {/* Mobile Delivery Location Bar (hidden on Home page which has its own address bar) */}
+          {location.pathname !== '/' && (
+            <div className="mt-2.5 md:hidden">
+              <button
+                type="button"
+                onClick={() => setLocationModalOpen(true)}
+                className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FAF9F7] hover:bg-[#E6F5EC] border border-[#EAE6E1] text-start transition-colors min-w-0"
+              >
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <MapPin className="w-4 h-4 text-[#1B8E53] shrink-0" />
+                  <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                    <span className="text-xs text-[#6E6A66] shrink-0">
+                      {t('التوصيل إلى:', 'Deliver to:')}
+                    </span>
+                    <span className="text-xs font-extrabold text-[#1C1917] truncate">
+                      {addressLabel}
+                    </span>
+                  </div>
                 </div>
-              </div>
-              <span className="text-[11px] font-bold text-[#1B8E53] shrink-0">
-                {t('تغيير', 'Change')}
-              </span>
-            </button>
-          </div>
+                <span className="text-[11px] font-bold text-[#1B8E53] shrink-0">
+                  {t('تغيير', 'Change')}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       </header>
 

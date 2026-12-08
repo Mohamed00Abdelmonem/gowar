@@ -1,6 +1,6 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -73,7 +73,15 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "last_login",
             "search_radius_km",
         ]
-        read_only_fields = ["id", "email", "role", "is_verified", "date_joined", "last_login"]
+        read_only_fields = [
+            "id",
+            "email",
+            "phone_number",
+            "role",
+            "is_verified",
+            "date_joined",
+            "last_login",
+        ]
 
     def get_search_radius_km(self, obj: User):
         profile = getattr(obj, "customer_profile", None)
@@ -113,20 +121,21 @@ class CustomerRegisterSerializer(serializers.Serializer):
 
     def create(self, validated_data):
         try:
-            user = User.objects.create_user(
-                email=validated_data.get("email"),
-                password=validated_data["password"],
-                phone_number=validated_data["phone_number"],
-                first_name=validated_data["first_name"],
-                last_name=validated_data.get("last_name", ""),
-                role=UserRole.CUSTOMER,
-                is_verified=False,
-            )
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    email=validated_data.get("email"),
+                    password=validated_data["password"],
+                    phone_number=validated_data["phone_number"],
+                    first_name=validated_data["first_name"],
+                    last_name=validated_data.get("last_name", ""),
+                    role=UserRole.CUSTOMER,
+                    is_verified=False,
+                )
+                CustomerProfile.objects.get_or_create(user=user)
         except IntegrityError as exc:
             raise serializers.ValidationError(
                 {"phone_number": ["يوجد حساب مسجل بالفعل برقم الموبايل هذا."]}
             ) from exc
-        CustomerProfile.objects.get_or_create(user=user)
         return user
 
 
@@ -143,7 +152,12 @@ class RoleLoginSerializer(serializers.Serializer):
             raise serializers.ValidationError({"phone_number": [str(exc)]}) from exc
 
         password = attrs["password"]
-        user = User.objects.filter(phone_number=normalized_phone).first()
+        user = (
+            User.objects.select_related("merchant_profile", "customer_profile")
+            .prefetch_related("merchant_profile__stores")
+            .filter(phone_number=normalized_phone)
+            .first()
+        )
         if not user or not user.check_password(password):
             raise serializers.ValidationError("رقم الموبايل أو كلمة المرور غير صحيحة.")
         if not user.is_active:

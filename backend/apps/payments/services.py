@@ -30,7 +30,7 @@ class CashOnDeliveryProvider(BasePaymentProvider):
         )
 
     def mark_collected(self, order) -> PaymentTransaction | None:
-        tx = order.payment_transactions.first()
+        tx = order.payment_transactions.select_for_update().first()
         if tx and tx.status == PaymentStatusChoices.PENDING:
             tx.status = PaymentStatusChoices.PAID
             tx.paid_at = timezone.now()
@@ -55,7 +55,7 @@ class ManualWalletTransferProvider(BasePaymentProvider):
         )
 
     def mark_collected(self, order) -> PaymentTransaction | None:
-        tx = order.payment_transactions.first()
+        tx = order.payment_transactions.select_for_update().first()
         if tx and tx.status == PaymentStatusChoices.PENDING:
             tx.status = PaymentStatusChoices.PAID
             tx.paid_at = timezone.now()

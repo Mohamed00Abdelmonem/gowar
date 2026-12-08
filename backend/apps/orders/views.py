@@ -1,8 +1,10 @@
 from datetime import date, timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError as DjangoValidationError
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import generics, status
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -40,7 +42,7 @@ class CustomerOrderListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         return (
-            Order.objects.select_related("store", "customer")
+            Order.objects.select_related("store", "customer", "assigned_delivery_person")
             .prefetch_related("items", "status_history", "payment_transactions")
             .filter(customer=self.request.user)
         )
@@ -72,7 +74,7 @@ class CustomerOrderDetailView(generics.RetrieveAPIView):
 
     def get_queryset(self):
         return (
-            Order.objects.select_related("store", "customer")
+            Order.objects.select_related("store", "customer", "assigned_delivery_person")
             .prefetch_related("items", "status_history", "payment_transactions")
             .filter(customer=self.request.user)
         )
@@ -84,9 +86,6 @@ class CustomerOrderPaymentReceiptView(APIView):
     throttle_scope = "checkout"
 
     def post(self, request, pk):
-        order = Order.objects.filter(pk=pk, customer=request.user).first()
-        if not order:
-            return Response({"detail": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
         file_obj = request.FILES.get("receipt_image")
         if not file_obj:
             return Response(
@@ -95,14 +94,21 @@ class CustomerOrderPaymentReceiptView(APIView):
             )
         try:
             validate_uploaded_product_image(file_obj)
-        except DjangoValidationError as exc:
-            return Response({"detail": exc.message}, status=status.HTTP_400_BAD_REQUEST)
+        except (DjangoValidationError, DRFValidationError) as exc:
+            detail = getattr(exc, "message", None) or getattr(exc, "detail", str(exc))
+            return Response({"detail": detail}, status=status.HTTP_400_BAD_REQUEST)
 
-        tx = order.payment_transactions.first()
-        if not tx:
-            tx = get_payment_provider(order.payment_method).initialize_transaction(order)
-        tx.receipt_image = file_obj
-        tx.save(update_fields=["receipt_image", "updated_at"])
+        with transaction.atomic():
+            order = Order.objects.select_for_update().filter(pk=pk, customer=request.user).first()
+            if not order:
+                return Response({"detail": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
+            tx = order.payment_transactions.select_for_update().first()
+            if not tx:
+                tx = get_payment_provider(order.payment_method).initialize_transaction(order)
+            tx.receipt_image = file_obj
+            tx.save(update_fields=["receipt_image", "updated_at"])
+
+        order.refresh_from_db()
         return Response(OrderSerializer(order).data, status=status.HTTP_200_OK)
 
 
@@ -139,8 +145,8 @@ class MerchantOrderListView(generics.ListAPIView):
         if not profile:
             return Order.objects.none()
         return (
-            Order.objects.select_related("store", "customer")
-            .prefetch_related("items", "status_history")
+            Order.objects.select_related("store", "customer", "assigned_delivery_person")
+            .prefetch_related("items", "status_history", "payment_transactions")
             .filter(store__merchant=profile)
         )
 
@@ -154,8 +160,8 @@ class MerchantOrderDetailView(generics.RetrieveAPIView):
         if not profile:
             return Order.objects.none()
         return (
-            Order.objects.select_related("store", "customer")
-            .prefetch_related("items", "status_history")
+            Order.objects.select_related("store", "customer", "assigned_delivery_person")
+            .prefetch_related("items", "status_history", "payment_transactions")
             .filter(store__merchant=profile)
         )
 
@@ -315,7 +321,7 @@ class DeliveryOrderListView(generics.ListAPIView):
     def get_queryset(self):
         qs = (
             Order.objects.select_related("store", "customer", "assigned_delivery_person", "delivered_by")
-            .prefetch_related("items", "status_history")
+            .prefetch_related("items", "status_history", "payment_transactions")
             .filter(assigned_delivery_person=self.request.user)
         )
         date_filter = self.request.query_params.get("date")
@@ -341,7 +347,7 @@ class DeliveryOrderDetailView(generics.RetrieveAPIView):
     def get_queryset(self):
         return (
             Order.objects.select_related("store", "customer", "assigned_delivery_person", "delivered_by")
-            .prefetch_related("items", "status_history")
+            .prefetch_related("items", "status_history", "payment_transactions")
             .filter(assigned_delivery_person=self.request.user)
         )
 

@@ -68,13 +68,13 @@ class Product(UUIDTimeStampedModel):
         blank=True,
         validators=[MinValueValidator(Decimal("0.01"))],
     )
-    stock_quantity = models.PositiveIntegerField(default=0)
+    stock_quantity = models.PositiveIntegerField(default=0, db_index=True)
     unit = models.CharField(max_length=40, default="قطعة")
     unit_en = models.CharField(max_length=40, default="Unit", blank=True)
     is_available = models.BooleanField(default=True, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
-    is_best_seller = models.BooleanField(default=False)
-    is_offer = models.BooleanField(default=False)
+    is_best_seller = models.BooleanField(default=False, db_index=True)
+    is_offer = models.BooleanField(default=False, db_index=True)
 
     class Meta:
         ordering = ["-created_at"]

@@ -87,12 +87,16 @@ class OrderSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    def _get_first_payment_tx(self, obj):
+        txs = list(obj.payment_transactions.all())
+        return txs[0] if txs else None
+
     def get_payment_reference(self, obj):
-        tx = obj.payment_transactions.first()
+        tx = self._get_first_payment_tx(obj)
         return tx.provider_reference if tx else ""
 
     def get_payment_receipt_url(self, obj):
-        tx = obj.payment_transactions.first()
+        tx = self._get_first_payment_tx(obj)
         if tx and tx.receipt_image:
             url = tx.receipt_image.url
             request = self.context.get("request")

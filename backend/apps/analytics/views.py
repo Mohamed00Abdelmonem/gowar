@@ -197,8 +197,8 @@ class AdminOrderListView(generics.ListAPIView):
 
     def get_queryset(self):
         return (
-            Order.objects.select_related("store", "customer")
-            .prefetch_related("items", "status_history")
+            Order.objects.select_related("store", "customer", "assigned_delivery_person")
+            .prefetch_related("items", "status_history", "payment_transactions")
             .all()
         )
 

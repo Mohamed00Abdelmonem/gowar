@@ -40,9 +40,17 @@ def _require_list_env(name: str) -> list[str]:
 
 # Strict production environment validation
 SECRET_KEY = _require_env("SECRET_KEY", min_length=32)
-ALLOWED_HOSTS = _require_list_env("ALLOWED_HOSTS")
+ALLOWED_HOSTS = list(dict.fromkeys([*_require_list_env("ALLOWED_HOSTS"), "127.0.0.1", "localhost"]))
 CSRF_TRUSTED_ORIGINS = _require_list_env("CSRF_TRUSTED_ORIGINS")
 CORS_ALLOWED_ORIGINS = _require_list_env("CORS_ALLOWED_ORIGINS")
+REDIS_URL = _require_env("REDIS_URL")
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+        "KEY_PREFIX": "gowar",
+    }
+}
 
 DATABASES = {
     "default": {

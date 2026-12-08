@@ -1,7 +1,7 @@
 import json
 import logging
 import os
-import threading
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -118,19 +118,15 @@ def dispatch_push_to_user(
         "tag": tag or "gowar-notification",
     }
 
-    # Run synchronously during pytest / explicit sync mode, and in parallel daemon threads in production
-    # so order creation/transition API responses are never delayed and slow endpoints don't block other devices.
     if os.environ.get("PYTEST_CURRENT_TEST") or getattr(settings, "WEB_PUSH_SYNC", False):
         for sid in sub_ids:
             _send_single_push(str(sid), payload_ar, payload_en)
     else:
         for sid in sub_ids:
-            thread = threading.Thread(
-                target=_send_single_push,
-                args=(str(sid), payload_ar, payload_en),
-                daemon=True,
-            )
-            thread.start()
+            _PUSH_EXECUTOR.submit(_send_single_push, str(sid), payload_ar, payload_en)
+
+
+_PUSH_EXECUTOR = ThreadPoolExecutor(max_workers=8, thread_name_prefix="gowar-push")
 
 
 def create_and_dispatch_notification(

@@ -13,7 +13,7 @@ interface CustomerAuthPageProps {
 export const CustomerAuthPage: React.FC<CustomerAuthPageProps> = ({
   initialMode = 'login',
 }) => {
-  const { t, cart, showToast, refreshFromBackend } = useApp();
+  const { t, cart, showToast, refreshFromBackend, loginDemoCustomer } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -43,13 +43,16 @@ export const CustomerAuthPage: React.FC<CustomerAuthPageProps> = ({
     }
 
     if (!IS_BACKEND_API_ENABLED) {
-      showToast(
-        t(
-          'أنت تعمل حالياً بوضع البيانات التجريبية المحلي بدون خادم. يمكنك المتابعة مباشرة من الصفحة الرئيسية.',
-          'Running in local prototype mode without backend API. You can browse directly.'
-        ),
-        'info'
+      loginDemoCustomer(
+        mode === 'register'
+          ? {
+              nameAr: `${firstName} ${lastName}`.trim(),
+              phone: normalized.value,
+              email: email.trim() || undefined,
+            }
+          : undefined
       );
+      showToast(t('تم تسجيل الدخول بنجاح', 'Signed in successfully'), 'success');
       navigate('/profile');
       return;
     }
