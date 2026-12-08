@@ -112,6 +112,7 @@ export function clampSearchRadiusKm(radiusKm: number): number {
 }
 
 export function formatDistanceShort(distanceKm: number, lang: Language): string {
+  if (!Number.isFinite(distanceKm)) return '—';
   if (distanceKm < 1) {
     const meters = Math.max(50, Math.round(distanceKm * 1000));
     return lang === 'ar' ? `${meters} م` : `${meters} m`;

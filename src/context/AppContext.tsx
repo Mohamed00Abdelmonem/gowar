@@ -56,8 +56,6 @@ import {
   marketplaceApi,
   type BackendCommissionRecord,
   type BackendInventoryMovement,
-  type BackendProductPayload,
-  type BackendStorePayload,
   type MerchantRegisterPayload,
 } from '../services/gowarApi';
 import { pickLang } from '../utils/i18n';
@@ -547,26 +545,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const effectiveRole = roleOverride ?? authSession?.role ?? apiUser?.role ?? null;
 
       try {
-        const isPortalUser = effectiveRole === 'merchant' || effectiveRole === 'admin';
         const [areasRes, categoriesRes, nearbyRes, productsRes] = await Promise.all([
           marketplaceApi.fetchAreas(),
           marketplaceApi.fetchCategories(),
-          isPortalUser
-            ? Promise.resolve({ results: [] as BackendStorePayload[] })
-            : marketplaceApi.fetchNearbyStores({
-                latitude: loc.lat,
-                longitude: loc.lng,
-                radius_km: loc.searchRadiusKm,
-              }),
-          isPortalUser
-            ? Promise.resolve({ results: [] as BackendProductPayload[] })
-            : marketplaceApi.fetchProducts(),
+          marketplaceApi.fetchNearbyStores({
+            latitude: loc.lat,
+            longitude: loc.lng,
+            radius_km: loc.searchRadiusKm,
+          }),
+          marketplaceApi.fetchProducts(),
         ]);
 
         let nextMerchants = nearbyRes.results.map(mapBackendStoreToMerchant);
-        if (!isPortalUser) {
-          setCachedNearbyStores(loc.lat, loc.lng, loc.searchRadiusKm, nextMerchants);
-        }
+        setCachedNearbyStores(loc.lat, loc.lng, loc.searchRadiusKm, nextMerchants);
+        const publicMerchantById = new Map(nextMerchants.map((m) => [m.id, m]));
         let nextProducts = productsRes.results.map(mapBackendProduct);
         let nextOrders: Order[] | null = null;
         let nextCart: Cart | null = null;
@@ -669,8 +661,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             aMerchants.results.forEach((mp) => {
               mp.stores.forEach((st) => {
                 profileMap[st.id] = mp.id;
+                const mappedAdmin = mapBackendStoreToMerchant(st);
+                const publicMatch = publicMerchantById.get(st.id);
                 allAdminStores.push({
-                  ...mapBackendStoreToMerchant(st),
+                  ...(publicMatch ?? mappedAdmin),
+                  ...mappedAdmin,
+                  logo: mappedAdmin.logo || publicMatch?.logo || '',
+                  coverImage: mappedAdmin.coverImage || publicMatch?.coverImage || '',
+                  coordinates: Number.isFinite(mappedAdmin.coordinates.lat)
+                    ? mappedAdmin.coordinates
+                    : (publicMatch?.coordinates ?? mappedAdmin.coordinates),
+                  delivery: publicMatch?.delivery ?? mappedAdmin.delivery,
                   ownerNameAr: mp.owner_name,
                   ownerNameEn: mp.owner_name,
                   status: mp.approval_status,

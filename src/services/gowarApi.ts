@@ -231,19 +231,30 @@ export function mapBackendStoreToMerchant(s: BackendStorePayload): Merchant {
     isPreviouslyOrdered: Boolean(s.is_previously_ordered),
     createdAt: new Date().toISOString(),
     categoryIds: [],
-    coordinates: {
-      lat: Number(s.latitude),
-      lng: Number(s.longitude),
-    },
+    coordinates:
+      Number.isFinite(Number(s.latitude)) && Number.isFinite(Number(s.longitude))
+        ? {
+            lat: Number(s.latitude),
+            lng: Number(s.longitude),
+          }
+        : { lat: Number.NaN, lng: Number.NaN },
     delivery: {
-      deliveryEnabled: s.delivery_enabled,
-      deliveryFee: Number(s.delivery_fee),
-      deliveryPricePerKm: Number(s.delivery_price_per_km ?? s.delivery_fee ?? 10),
-      minOrder: Number(s.minimum_order_amount),
-      maxDistanceKm: Number(s.delivery_radius_km),
+      deliveryEnabled: s.delivery_enabled ?? true,
+      deliveryFee: Number.isFinite(Number(s.delivery_fee)) ? Number(s.delivery_fee) : 15,
+      deliveryPricePerKm: Number.isFinite(Number(s.delivery_price_per_km ?? s.delivery_fee))
+        ? Number(s.delivery_price_per_km ?? s.delivery_fee)
+        : 10,
+      minOrder: Number.isFinite(Number(s.minimum_order_amount))
+        ? Number(s.minimum_order_amount)
+        : 0,
+      maxDistanceKm: Number.isFinite(Number(s.delivery_radius_km))
+        ? Number(s.delivery_radius_km)
+        : 5,
       supportedAreaIds: s.area ? [s.area] : [],
       prepTimeMin: 10,
-      deliveryTimeMin: s.estimated_delivery_minutes,
+      deliveryTimeMin: Number.isFinite(Number(s.estimated_delivery_minutes))
+        ? Number(s.estimated_delivery_minutes)
+        : 25,
       freeDeliveryThreshold: s.free_delivery_threshold
         ? Number(s.free_delivery_threshold)
         : undefined,
