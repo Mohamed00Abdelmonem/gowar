@@ -525,6 +525,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const handleApiError = useCallback(
     (err: unknown, fallbackAr: string, fallbackEn: string) => {
+      if (
+        (err instanceof DOMException && err.name === 'AbortError') ||
+        (err instanceof Error && err.name === 'AbortError')
+      ) {
+        return '';
+      }
       const msg = formatApiErrorMessage(err, state.language, fallbackAr, fallbackEn);
       showToast(msg, 'error');
       return msg;
@@ -948,10 +954,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         await marketplaceApi.updateSearchRadius(clamped, { signal: controller.signal });
       } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         handleApiError(err, 'تعذر حفظ نطاق البحث', 'Failed to save search radius');
       }
     }
+
+    if (controller.signal.aborted) return;
 
     try {
       const nearbyRes = await marketplaceApi.fetchNearbyStores(
@@ -971,7 +979,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         merchants: nextMerchants,
       }));
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
       handleApiError(
         err,
         'تعذر تحديث المحلات ضمن النطاق الجديد',

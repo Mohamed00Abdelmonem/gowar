@@ -295,6 +295,12 @@ export async function apiRequest<T>(
           : undefined,
     });
   } catch (err) {
+    if (
+      (err instanceof DOMException && err.name === 'AbortError') ||
+      (err instanceof Error && err.name === 'AbortError')
+    ) {
+      throw err;
+    }
     throw new ApiClientError(
       'في مشكلة في الاتصال بالإنترنت. راجع اتصالك وحاول تاني.',
       0,
