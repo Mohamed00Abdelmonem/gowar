@@ -20,7 +20,6 @@ import { PromoBannerCarousel } from '../../components/promotions/PromoBannerCaro
 import { filterNearbyStores } from '../../services/locationService';
 import { PRODUCT_IMAGES } from '../../utils/visuals';
 import { usePageSeo } from '../../utils/seo';
-import promoBannerImg from '../../assets/promo-banner.jpg';
 
 const SEARCH_SUGGESTIONS = [
   { ar: 'لبن', en: 'Milk', image: PRODUCT_IMAGES.milk },
@@ -138,18 +137,6 @@ export const CustomerHomePage: React.FC = () => {
     return products
       .filter((p) => approvedIds.has(p.merchantId) && p.isBestSeller && p.isAvailable)
       .slice(0, 8);
-  }, [products, approvedMerchants]);
-
-  const offerProducts = useMemo(() => {
-    const approvedIds = new Set(approvedMerchants.map((m) => m.id));
-    return products
-      .filter(
-        (p) =>
-          approvedIds.has(p.merchantId) &&
-          p.isAvailable &&
-          (p.isOffer || (p.oldPrice && p.oldPrice > p.price))
-      )
-      .slice(0, 4);
   }, [products, approvedMerchants]);
 
   const nearbyOfferProducts = useMemo(() => {
@@ -422,42 +409,6 @@ export const CustomerHomePage: React.FC = () => {
           ))}
         </div>
       </section>
-
-      {/* 6. Offers & Compact Weekly Deal Banner */}
-      {offerProducts.length > 0 && (
-        <section className="space-y-4">
-          <div className="relative rounded-2xl overflow-hidden bg-[#0F3822] text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <img
-              src={promoBannerImg}
-              alt={t('عروض المحلات', 'Store Offers')}
-              className="absolute inset-0 w-full h-full object-cover object-left pointer-events-none"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#1C1917]/90 via-[#13442A]/70 to-[#1C1917]/45 pointer-events-none" />
-            <div className="relative z-10 space-y-1">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-200">
-                <Tag className="w-3.5 h-3.5" />
-                {t('عروض وتخفيضات المحلات', 'Weekly Store Offers')}
-              </span>
-              <h2 className="text-lg sm:text-xl font-extrabold">
-                {t('عروض موفرة على احتياجات البيت', 'Save on daily neighborhood groceries')}
-              </h2>
-            </div>
-            <Link
-              to="/stores"
-              className="relative z-10 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-[#1B8E53] text-xs font-extrabold self-start sm:self-auto shrink-0"
-            >
-              <span>{t('شوف كل المحلات', 'Browse Stores')}</span>
-              <ArrowIcon className="w-4 h-4" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-            {offerProducts.map((product) => (
-              <ProductCard key={product.id} product={product} showStoreBadge />
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* 7. Popular Stores */}
       <section className="space-y-3.5">
