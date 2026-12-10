@@ -32,32 +32,15 @@ const SEARCH_SUGGESTIONS = [
   { ar: 'عيش', en: 'Bread', image: PRODUCT_IMAGES.bread },
 ];
 
-const CATEGORY_PHOTO_FALLBACK: Record<string, string> = {
-  ShoppingBasket: PRODUCT_IMAGES.rice,
-  Milk: PRODUCT_IMAGES.milk,
-  CupSoda: PRODUCT_IMAGES.juice,
-  Cookie: PRODUCT_IMAGES.chips,
-  Sparkles: PRODUCT_IMAGES.detergent,
-  Croissant: PRODUCT_IMAGES.bread,
-  Apple: PRODUCT_IMAGES.tomatoes,
-  Home: PRODUCT_IMAGES.tissues,
-};
-
 export const CustomerHomePage: React.FC = () => {
   const {
     language,
     t,
     merchants,
     products,
-    categories,
     customerLocation,
     setSearchRadiusKm,
   } = useApp();
-
-  const globalCategories = useMemo(
-    () => categories.filter((c) => c.isGlobal),
-    [categories]
-  );
 
   const [homeSearch, setHomeSearch] = useState('');
   const [homeFilter, setHomeFilter] = useState<
@@ -417,50 +400,6 @@ export const CustomerHomePage: React.FC = () => {
               </div>
             </>
           )}
-        </section>
-      )}
-
-      {/* 4.5 Browse Categories */}
-      {globalCategories.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base sm:text-xl font-extrabold text-[#1C1917]">
-              {t('تصفح الفئات', 'Browse Categories')}
-            </h2>
-            <Link
-              to="/stores"
-              className="text-xs font-bold text-[#1B8E53] hover:underline inline-flex items-center gap-1"
-            >
-              <span>{t('كل المحلات', 'All stores')}</span>
-              <ArrowIcon className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="flex sm:grid sm:grid-cols-4 lg:grid-cols-8 gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-3 px-3 sm:mx-0 sm:px-0">
-            {globalCategories.map((cat) => {
-              const catName = language === 'ar' ? cat.nameAr : cat.nameEn;
-              const photoSrc =
-                cat.image || CATEGORY_PHOTO_FALLBACK[cat.icon] || PRODUCT_IMAGES.rice;
-              return (
-                <Link
-                  key={cat.id}
-                  to={`/stores?category=${encodeURIComponent(cat.id)}`}
-                  className="group w-[88px] sm:w-auto shrink-0 bg-white rounded-2xl border border-[#EAE6E1] hover:border-[#1B8E53] p-2 sm:p-2.5 flex flex-col items-center gap-1.5 shadow-2xs hover:shadow-sm transition-all"
-                >
-                  <div className="w-full aspect-square rounded-xl overflow-hidden bg-[#FAF9F7]">
-                    <SafeImage
-                      src={photoSrc}
-                      alt={catName}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </div>
-                  <span className="text-[11px] sm:text-xs font-bold text-[#1C1917] group-hover:text-[#1B8E53] text-center line-clamp-1">
-                    {catName}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
         </section>
       )}
 

@@ -20,7 +20,19 @@ import {
 } from '../../services/locationService';
 import { formatEGP, getStoreTypeLabel } from '../../utils/i18n';
 import { scoreSmartMatch } from '../../services/smartSearch';
+import { PRODUCT_IMAGES } from '../../utils/visuals';
 import { usePageSeo } from '../../utils/seo';
+
+const CATEGORY_PHOTO_FALLBACK: Record<string, string> = {
+  ShoppingBasket: PRODUCT_IMAGES.rice,
+  Milk: PRODUCT_IMAGES.milk,
+  CupSoda: PRODUCT_IMAGES.juice,
+  Cookie: PRODUCT_IMAGES.chips,
+  Sparkles: PRODUCT_IMAGES.detergent,
+  Croissant: PRODUCT_IMAGES.bread,
+  Apple: PRODUCT_IMAGES.tomatoes,
+  Home: PRODUCT_IMAGES.tissues,
+};
 
 export const StoreDetailsPage: React.FC = () => {
   const { storeId } = useParams();
@@ -313,33 +325,73 @@ export const StoreDetailsPage: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          <button
-            type="button"
-            onClick={() => setSelectedCat('all')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors min-h-[38px] ${
-              selectedCat === 'all'
-                ? 'bg-[#1B8E53] text-white'
-                : 'bg-white border border-[#EAE6E1] text-[#1C1917] hover:border-[#1B8E53]'
-            }`}
-          >
-            {t('كل المنتجات', 'All Products')} ({storeProducts.length})
-          </button>
-          {storeCategories.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setSelectedCat(cat.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors min-h-[38px] ${
-                selectedCat === cat.id
-                  ? 'bg-[#1B8E53] text-white'
-                  : 'bg-white border border-[#EAE6E1] text-[#1C1917] hover:border-[#1B8E53]'
-              }`}
-            >
-              {language === 'ar' ? cat.nameAr : cat.nameEn}
-            </button>
-          ))}
-        </div>
+        {storeCategories.length > 0 && (
+          <div className="space-y-2">
+            <h2 className="text-sm sm:text-base font-extrabold text-[#1C1917]">
+              {t('تصفح الفئات', 'Browse Categories')}
+            </h2>
+            <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-3 px-3 sm:mx-0 sm:px-0">
+              <button
+                type="button"
+                onClick={() => setSelectedCat('all')}
+                className={`group w-[88px] sm:w-[96px] shrink-0 rounded-2xl border p-2 flex flex-col items-center gap-1.5 shadow-2xs transition-all ${
+                  selectedCat === 'all'
+                    ? 'bg-[#E6F5EC]/60 border-[#1B8E53] ring-1 ring-[#1B8E53]/30'
+                    : 'bg-white border-[#EAE6E1] hover:border-[#1B8E53]'
+                }`}
+              >
+                <div className="w-full aspect-square rounded-xl overflow-hidden bg-[#FAF9F7]">
+                  <SafeImage
+                    src={store.coverImage || PRODUCT_IMAGES.rice}
+                    alt={t('كل المنتجات', 'All Products')}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+                <span
+                  className={`text-[11px] font-bold text-center line-clamp-1 ${
+                    selectedCat === 'all' ? 'text-[#1B8E53]' : 'text-[#1C1917]'
+                  }`}
+                >
+                  {t('الكل', 'All')} ({storeProducts.length})
+                </span>
+              </button>
+
+              {storeCategories.map((cat) => {
+                const catName = language === 'ar' ? cat.nameAr : cat.nameEn;
+                const photoSrc =
+                  cat.image || CATEGORY_PHOTO_FALLBACK[cat.icon] || PRODUCT_IMAGES.rice;
+                const active = selectedCat === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCat(cat.id)}
+                    className={`group w-[88px] sm:w-[96px] shrink-0 rounded-2xl border p-2 flex flex-col items-center gap-1.5 shadow-2xs transition-all ${
+                      active
+                        ? 'bg-[#E6F5EC]/60 border-[#1B8E53] ring-1 ring-[#1B8E53]/30'
+                        : 'bg-white border-[#EAE6E1] hover:border-[#1B8E53]'
+                    }`}
+                  >
+                    <div className="w-full aspect-square rounded-xl overflow-hidden bg-[#FAF9F7]">
+                      <SafeImage
+                        src={photoSrc}
+                        alt={catName}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                    <span
+                      className={`text-[11px] font-bold text-center line-clamp-1 ${
+                        active ? 'text-[#1B8E53]' : 'text-[#1C1917]'
+                      }`}
+                    >
+                      {catName}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Consistent Product Cards Grid */}
