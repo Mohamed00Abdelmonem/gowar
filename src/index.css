@@ -335,6 +335,22 @@ html[dir="ltr"] .gowar-basket-slide-in {
   animation-name: gowar-basket-slide-in-ltr;
 }
 
+@keyframes gowar-promo-cta-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 8px 20px -4px rgba(27, 142, 83, 0.55), 0 0 0 0 rgba(255, 255, 255, 0.45);
+  }
+  50% {
+    transform: scale(1.035);
+    box-shadow: 0 12px 24px -4px rgba(27, 142, 83, 0.7), 0 0 0 6px rgba(255, 255, 255, 0);
+  }
+}
+
+.gowar-promo-cta-pulse {
+  animation: gowar-promo-cta-pulse 2.4s ease-in-out infinite;
+  will-change: transform, box-shadow;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pwa-overlay-animate,
   .pwa-modal-animate,
@@ -346,7 +362,8 @@ html[dir="ltr"] .gowar-basket-slide-in {
   .gowar-hand-ripple,
   .gowar-location-tap,
   .gowar-curtain-pull,
-  .gowar-basket-slide-in {
+  .gowar-basket-slide-in,
+  .gowar-promo-cta-pulse {
     animation: none !important;
   }
 }

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { promotionsApi, resolvePromotionDestination } from '../../services/promotionsService';
 import type { Promotion } from '../../types';
@@ -315,9 +315,14 @@ export const PromoBannerCarousel: React.FC<PromoBannerCarouselProps> = ({
                       e.stopPropagation();
                       handleBannerClick(promo);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-1.5 sm:py-2.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs sm:text-sm font-extrabold shadow-md shadow-black/20 transition-colors"
+                    className="gowar-promo-cta-pulse inline-flex items-center gap-1.5 px-4 sm:px-5 py-1.5 sm:py-2.5 rounded-xl bg-[#1B8E53] hover:bg-[#147242] border border-white/25 text-white text-xs sm:text-sm font-extrabold transition-colors"
                   >
                     <span>{ctaText}</span>
+                    {isRtl ? (
+                      <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    ) : (
+                      <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    )}
                   </button>
                 </div>
               </div>
