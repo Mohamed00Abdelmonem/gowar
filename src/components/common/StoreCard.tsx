@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Heart } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Heart, MapPin } from 'lucide-react';
 import type { Merchant } from '../../types';
 import { useApp } from '../../context/AppContext';
 import {
@@ -13,11 +13,13 @@ import { SafeImage } from './SafeImage';
 interface StoreCardProps {
   merchant: Merchant;
   viewMode?: 'grid' | 'list';
+  variant?: 'default' | 'compact';
   distanceKmOverride?: number;
 }
 
 export const StoreCard: React.FC<StoreCardProps> = ({
   merchant,
+  variant = 'default',
   distanceKmOverride,
 }) => {
   const { language, t, activeCustomer, toggleFavoriteMerchant, customerLocation } = useApp();
@@ -31,6 +33,95 @@ export const StoreCard: React.FC<StoreCardProps> = ({
     customerLocation.searchRadiusKm
   );
   const distanceKm = distanceKmOverride ?? availability.distanceKm;
+
+  if (variant === 'compact') {
+    const isFreeDelivery =
+      availability.isDeliverable && merchant.delivery.deliveryFee === 0;
+    const deliveryBadgeText =
+      availability.deliveryStatus === 'pickup_only'
+        ? t('استلام من المحل', 'Pickup only')
+        : !availability.isDeliverable
+          ? t('خارج نطاق التوصيل', 'Out of range')
+          : isFreeDelivery
+            ? t('توصيل مجاني', 'Free delivery')
+            : t(
+                `توصيل ${formatEGP(merchant.delivery.deliveryFee, language)}`,
+                `Delivery ${formatEGP(merchant.delivery.deliveryFee, language)}`
+              );
+
+    return (
+      <Link
+        to={`/stores/${merchant.id}`}
+        className="group bg-white rounded-2xl border border-[#EAE6E1] hover:border-[#1B8E53] shadow-2xs hover:shadow-md transition-all overflow-hidden flex flex-col h-full"
+      >
+        <div className="relative h-28 overflow-hidden bg-[#FAF9F7]">
+          <SafeImage
+            src={merchant.coverImage}
+            alt={storeName}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent pointer-events-none" />
+
+          <span
+            className={`absolute top-2 start-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shadow-xs ${
+              merchant.isOpen
+                ? 'bg-emerald-600/95 text-white'
+                : 'bg-slate-800/90 text-white'
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                merchant.isOpen ? 'bg-emerald-200' : 'bg-slate-400'
+              }`}
+            />
+            {merchant.isOpen ? t('مفتوح الآن', 'Open') : t('مغلق', 'Closed')}
+          </span>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleFavoriteMerchant(merchant.id);
+            }}
+            className={`absolute top-2 end-2 w-7 h-7 rounded-full flex items-center justify-center shadow-xs transition-colors ${
+              isFav ? 'bg-rose-500 text-white' : 'bg-white/90 text-[#6E6A66]'
+            }`}
+            aria-label={t('حفظ في المفضلة', 'Toggle favorite')}
+          >
+            <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
+          </button>
+        </div>
+
+        <div className="p-2.5 flex-1 flex flex-col justify-between gap-1.5 text-center">
+          <div className="space-y-0.5">
+            <h3 className="text-xs sm:text-sm font-extrabold text-[#1C1917] truncate">
+              {storeName}
+            </h3>
+            <p className="text-[10px] text-[#6E6A66] flex items-center justify-center gap-1 truncate">
+              <MapPin className="w-3 h-3 text-[#1B8E53] shrink-0" />
+              <span>
+                {formatDistanceShort(distanceKm, language)} •{' '}
+                {merchant.delivery.deliveryTimeMin} {t('دقيقة', 'min')}
+              </span>
+            </p>
+          </div>
+
+          <span
+            className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold mx-auto ${
+              isFreeDelivery
+                ? 'bg-[#E6F5EC] text-[#1B8E53]'
+                : availability.isDeliverable
+                  ? 'bg-[#FAF9F7] text-[#1C1917] border border-[#EAE6E1]'
+                  : 'bg-amber-50 text-amber-800'
+            }`}
+          >
+            {deliveryBadgeText}
+          </span>
+        </div>
+      </Link>
+    );
+  }
 
   return (
     <Link

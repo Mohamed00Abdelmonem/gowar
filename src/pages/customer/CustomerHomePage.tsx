@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  Map as MapIcon,
   MapPin,
   Search,
   Store as StoreIcon,
@@ -12,14 +13,34 @@ import { useApp } from '../../context/AppContext';
 import { StoreCard } from '../../components/common/StoreCard';
 import { ProductCard } from '../../components/common/ProductCard';
 import { EmptyState } from '../../components/common/EmptyState';
+import { SafeImage } from '../../components/common/SafeImage';
 import { LocationPickerModal } from '../../components/location/LocationPickerModal';
 import { RadiusControl } from '../../components/location/RadiusControl';
 import { PromoBannerCarousel } from '../../components/promotions/PromoBannerCarousel';
 import { filterNearbyStores } from '../../services/locationService';
+import { PRODUCT_IMAGES } from '../../utils/visuals';
 import promoBannerImg from '../../assets/promo-banner.jpg';
 
-const SEARCH_SUGGESTIONS_AR = ['لبن', 'بيض', 'جبنة', 'أرز', 'عيش', 'زيت', 'شيبسي', 'مناديل'];
-const SEARCH_SUGGESTIONS_EN = ['Milk', 'Eggs', 'Cheese', 'Rice', 'Bread', 'Oil', 'Chips', 'Tissues'];
+const SEARCH_SUGGESTIONS = [
+  { ar: 'لبن', en: 'Milk', image: PRODUCT_IMAGES.milk },
+  { ar: 'جبنة', en: 'Cheese', image: PRODUCT_IMAGES.cheese },
+  { ar: 'زيت', en: 'Oil', image: PRODUCT_IMAGES.oil },
+  { ar: 'مكرونة', en: 'Pasta', image: PRODUCT_IMAGES.pasta },
+  { ar: 'أرز', en: 'Rice', image: PRODUCT_IMAGES.rice },
+  { ar: 'بيض', en: 'Eggs', image: PRODUCT_IMAGES.eggs },
+  { ar: 'عيش', en: 'Bread', image: PRODUCT_IMAGES.bread },
+];
+
+const CATEGORY_PHOTO_FALLBACK: Record<string, string> = {
+  ShoppingBasket: PRODUCT_IMAGES.rice,
+  Milk: PRODUCT_IMAGES.milk,
+  CupSoda: PRODUCT_IMAGES.juice,
+  Cookie: PRODUCT_IMAGES.chips,
+  Sparkles: PRODUCT_IMAGES.detergent,
+  Croissant: PRODUCT_IMAGES.bread,
+  Apple: PRODUCT_IMAGES.tomatoes,
+  Home: PRODUCT_IMAGES.tissues,
+};
 
 export const CustomerHomePage: React.FC = () => {
   const {
@@ -27,9 +48,15 @@ export const CustomerHomePage: React.FC = () => {
     t,
     merchants,
     products,
+    categories,
     customerLocation,
     setSearchRadiusKm,
   } = useApp();
+
+  const globalCategories = useMemo(
+    () => categories.filter((c) => c.isGlobal),
+    [categories]
+  );
 
   const [homeSearch, setHomeSearch] = useState('');
   const [homeFilter, setHomeFilter] = useState<
@@ -145,73 +172,49 @@ export const CustomerHomePage: React.FC = () => {
   };
 
   const ArrowIcon = language === 'ar' ? ArrowLeft : ArrowRight;
-  const suggestions = language === 'ar' ? SEARCH_SUGGESTIONS_AR : SEARCH_SUGGESTIONS_EN;
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-7 sm:space-y-9">
-      {/* 1 & 2. Compact Action-First Top Box: Delivery Address + Main Search + Suggestions */}
-      <section className="bg-white rounded-2xl border border-[#EAE6E1] p-4 sm:p-6 shadow-2xs space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={() => setLocationPickerOpen(true)}
-              className="w-full inline-flex items-center gap-1.5 text-xs font-bold text-[#1B8E53] hover:underline text-start min-w-0"
-            >
-              <MapPin className="w-4 h-4 shrink-0" />
-              <span className="shrink-0">{t('التوصيل إلى:', 'Delivering to:')}</span>
-              <span className="text-[#1C1917] truncate">
-                {language === 'ar'
-                  ? customerLocation.formattedAddressAr
-                  : customerLocation.formattedAddressEn}
-              </span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setLocationPickerOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#E6F5EC] hover:bg-[#D5EFE0] text-[#1B8E53] text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors"
-          >
-            <MapPin className="w-3.5 h-3.5" />
-            <span>{t('حدد مكان التوصيل', 'Select Location')}</span>
-          </button>
-        </div>
-
-        {/* Main Search Bar */}
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-5 sm:space-y-8">
+      {/* 1. Compact Search Bar + Visual Quick Search Chips */}
+      <section className="space-y-3">
         <form onSubmit={handleSearch} className="flex gap-2">
           <div className="relative flex-1">
-            <Search className="w-5 h-5 text-[#6E6A66] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 sm:w-5 sm:h-5 text-[#6E6A66] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={homeSearch}
               onChange={(e) => setHomeSearch(e.target.value)}
-              placeholder={t('بتدور على إيه؟ منتج أو محل', 'What are you looking for? Product or store')}
-              className="w-full ps-11 pe-4 py-3.5 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] text-sm sm:text-base text-[#1C1917] placeholder-[#6E6A66] focus:outline-none focus:border-[#1B8E53] focus:bg-white transition-colors"
+              placeholder={t('بتدور على إيه؟ منتج، سوبر ماركت، أو بقالة...', 'What are you looking for? Product or store...')}
+              className="w-full ps-10 sm:ps-11 pe-3.5 py-2.5 sm:py-3.5 rounded-xl bg-white border border-[#EAE6E1] text-xs sm:text-base text-[#1C1917] placeholder-[#6E6A66] shadow-2xs focus:outline-none focus:border-[#1B8E53] transition-colors"
             />
           </div>
           <button
             type="submit"
-            className="px-5 sm:px-7 py-3.5 rounded-xl bg-[#1B8E53] hover:bg-[#147242] text-white text-sm font-extrabold transition-colors shrink-0"
+            className="px-4 sm:px-7 py-2.5 sm:py-3.5 rounded-xl bg-[#1B8E53] hover:bg-[#147242] text-white text-xs sm:text-sm font-extrabold shadow-2xs transition-colors shrink-0"
           >
             {t('ابحث', 'Search')}
           </button>
         </form>
 
-        {/* Quick Search Suggestions */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-          <span className="text-xs font-bold text-[#6E6A66] shrink-0">
-            {t('بحث سريع:', 'Quick search:')}
-          </span>
-          {suggestions.map((word) => (
-            <Link
-              key={word}
-              to={`/stores?q=${encodeURIComponent(word)}`}
-              className="px-3 py-1.5 rounded-full bg-[#FAF9F7] hover:bg-[#E6F5EC] border border-[#EAE6E1] hover:border-[#1B8E53] text-xs font-semibold text-[#1C1917] hover:text-[#1B8E53] whitespace-nowrap transition-colors shrink-0"
-            >
-              {word}
-            </Link>
-          ))}
+        {/* Visual Quick Search Chips */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-3 px-3 sm:mx-0 sm:px-0">
+          {SEARCH_SUGGESTIONS.map((item) => {
+            const word = language === 'ar' ? item.ar : item.en;
+            return (
+              <Link
+                key={item.en}
+                to={`/stores?q=${encodeURIComponent(word)}`}
+                className="inline-flex items-center gap-1.5 ps-1.5 pe-3 py-1 rounded-full bg-white hover:bg-[#E6F5EC] border border-[#EAE6E1] hover:border-[#1B8E53] text-xs font-bold text-[#1C1917] hover:text-[#1B8E53] whitespace-nowrap shadow-2xs transition-colors shrink-0"
+              >
+                <SafeImage
+                  src={item.image}
+                  alt={word}
+                  className="w-6 h-6 rounded-full object-cover bg-[#FAF9F7] shrink-0"
+                />
+                <span>{word}</span>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
@@ -320,25 +323,20 @@ export const CustomerHomePage: React.FC = () => {
           )}
         </section>
       ) : (
-        <section className="space-y-3.5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#1C1917]">
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 shrink-0" />
+              <h2 className="text-base sm:text-xl font-extrabold text-[#1C1917] truncate">
                 {t('المحلات القريبة منك', 'Nearby Stores')}
               </h2>
-              <p className="text-xs text-[#6E6A66]">
-                {t(
-                  `المحلات ضمن نطاق ${customerLocation.searchRadiusKm} كم من موقعك المحدد`,
-                  `Stores within ${customerLocation.searchRadiusKm} KM of your selected location`
-                )}
-              </p>
             </div>
             <Link
-              to="/stores"
-              className="text-xs font-bold text-[#1B8E53] hover:underline inline-flex items-center gap-1"
+              to="/stores?view=map"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-[#E6F5EC] border border-[#EAE6E1] hover:border-[#1B8E53] text-[11px] sm:text-xs font-bold text-[#1B8E53] transition-colors shrink-0"
             >
-              <span>{t('عرض الكل والخريطة', 'See all & Map')}</span>
-              <ArrowIcon className="w-3.5 h-3.5" />
+              <MapIcon className="w-3.5 h-3.5" />
+              <span>{t('عرض على الخريطة', 'View on Map')}</span>
             </Link>
           </div>
 
@@ -377,16 +375,79 @@ export const CustomerHomePage: React.FC = () => {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredNearby.slice(0, 6).map(({ merchant, distanceKm }) => (
-                <StoreCard
-                  key={merchant.id}
-                  merchant={merchant}
-                  distanceKmOverride={distanceKm}
-                />
-              ))}
-            </div>
+            <>
+              {/* Mobile: Horizontal Carousel with 2 cards + peek of 3rd */}
+              <div className="flex md:hidden gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1 -mx-3 px-3">
+                {filteredNearby.slice(0, 10).map(({ merchant, distanceKm }) => (
+                  <div
+                    key={merchant.id}
+                    className="w-[45%] min-w-[160px] max-w-[196px] shrink-0 snap-start"
+                  >
+                    <StoreCard
+                      merchant={merchant}
+                      variant="compact"
+                      distanceKmOverride={distanceKm}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop / Tablet: Responsive Grid */}
+              <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredNearby.slice(0, 6).map(({ merchant, distanceKm }) => (
+                  <StoreCard
+                    key={merchant.id}
+                    merchant={merchant}
+                    distanceKmOverride={distanceKm}
+                  />
+                ))}
+              </div>
+            </>
           )}
+        </section>
+      )}
+
+      {/* 4.5 Browse Categories */}
+      {globalCategories.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base sm:text-xl font-extrabold text-[#1C1917]">
+              {t('تصفح الفئات', 'Browse Categories')}
+            </h2>
+            <Link
+              to="/stores"
+              className="text-xs font-bold text-[#1B8E53] hover:underline inline-flex items-center gap-1"
+            >
+              <span>{t('كل المحلات', 'All stores')}</span>
+              <ArrowIcon className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="flex sm:grid sm:grid-cols-4 lg:grid-cols-8 gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-3 px-3 sm:mx-0 sm:px-0">
+            {globalCategories.map((cat) => {
+              const catName = language === 'ar' ? cat.nameAr : cat.nameEn;
+              const photoSrc =
+                cat.image || CATEGORY_PHOTO_FALLBACK[cat.icon] || PRODUCT_IMAGES.rice;
+              return (
+                <Link
+                  key={cat.id}
+                  to={`/stores?category=${encodeURIComponent(cat.id)}`}
+                  className="group w-[88px] sm:w-auto shrink-0 bg-white rounded-2xl border border-[#EAE6E1] hover:border-[#1B8E53] p-2 sm:p-2.5 flex flex-col items-center gap-1.5 shadow-2xs hover:shadow-sm transition-all"
+                >
+                  <div className="w-full aspect-square rounded-xl overflow-hidden bg-[#FAF9F7]">
+                    <SafeImage
+                      src={photoSrc}
+                      alt={catName}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                  <span className="text-[11px] sm:text-xs font-bold text-[#1C1917] group-hover:text-[#1B8E53] text-center line-clamp-1">
+                    {catName}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
         </section>
       )}
 

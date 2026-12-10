@@ -1,5 +1,5 @@
 import { apiRequest, IS_BACKEND_API_ENABLED } from './apiClient';
-import promoBannerImg from '../assets/promo-banner.jpg';
+import promoBannerImg from '../assets/promo-basket.png';
 import type {
   AdminPromotion,
   Promotion,
@@ -14,7 +14,7 @@ import {
   type BackendPublicPromotionPayload,
 } from './promotionsHelpers';
 
-const DEMO_PROMOTIONS_KEY = 'gowar_demo_promotions_v1';
+const DEMO_PROMOTIONS_KEY = 'gowar_demo_promotions_v2';
 let memoryDemoPromotions: AdminPromotion[] | null = null;
 
 function createDefaultDemoPromotions(): AdminPromotion[] {

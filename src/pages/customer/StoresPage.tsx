@@ -59,12 +59,13 @@ export const StoresPage: React.FC = () => {
 
   const initialQuery = searchParams.get('q') ?? '';
   const initialCat = searchParams.get('category') ?? 'all';
+  const initialView = searchParams.get('view') === 'map' ? 'map' : 'list';
 
   const [query, setQuery] = useState(initialQuery);
   const deferredQuery = useDeferredValue(query);
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
   const [activeFilter, setActiveFilter] = useState<SimpleFilter>('nearest');
-  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'map'>(initialView);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
 
   const sortMode: NearbySortMode = activeFilter === 'lowest_fee' ? 'lowest_fee' : 'nearest';
@@ -198,87 +199,87 @@ export const StoresPage: React.FC = () => {
         : 20;
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-5">
-      {/* Location Header + Search + Simple Filters Card */}
-      <div className="bg-white rounded-2xl border border-[#EAE6E1] p-4 sm:p-5 space-y-4 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-3">
+      {/* Compact Location Header + Inline Search & Switcher + Filters */}
+      <div className="bg-white rounded-2xl border border-[#EAE6E1] p-3 sm:p-4 space-y-2.5 shadow-2xs">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
             <button
               type="button"
               onClick={() => setLocationModalOpen(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1B8E53] hover:underline mb-1 text-start"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1B8E53] hover:underline text-start max-w-full"
             >
               <MapPin className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('الموقع الحالي:', 'Location:')}</span>
-              <span className="text-[#1C1917]">
+              <span className="shrink-0">{t('الموقع:', 'Location:')}</span>
+              <span className="text-[#1C1917] truncate">
                 {language === 'ar'
                   ? customerLocation.formattedAddressAr
                   : customerLocation.formattedAddressEn}
               </span>
-              <span className="underline">{t('تغيير', 'Change')}</span>
+              <span className="underline shrink-0">{t('تغيير', 'Change')}</span>
             </button>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-[#1C1917]">
+            <h1 className="text-base sm:text-xl font-extrabold text-[#1C1917] leading-tight">
               {t('المحلات القريبة منك', 'Nearby Stores')}
             </h1>
           </div>
 
-          <div className="flex items-center gap-2">
-            {(query || selectedCategory !== 'all' || activeFilter !== 'nearest') && (
-              <button
-                type="button"
-                onClick={clearAll}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] text-xs font-bold text-[#6E6A66] hover:text-[#1C1917]"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>{t('مسح البحث', 'Reset')}</span>
-              </button>
-            )}
+          {(query || selectedCategory !== 'all' || activeFilter !== 'nearest') && (
+            <button
+              type="button"
+              onClick={clearAll}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] text-[11px] font-bold text-[#6E6A66] hover:text-[#1C1917] shrink-0"
+            >
+              <X className="w-3 h-3" />
+              <span>{t('مسح', 'Reset')}</span>
+            </button>
+          )}
+        </div>
 
-            {/* List / Map Switcher */}
-            <div className="inline-flex items-center rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] p-1">
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                  viewMode === 'list'
-                    ? 'bg-[#1B8E53] text-white'
-                    : 'text-[#6E6A66] hover:text-[#1C1917]'
-                }`}
-              >
-                <List className="w-3.5 h-3.5" />
-                <span>{t('القائمة', 'List View')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('map')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                  viewMode === 'map'
-                    ? 'bg-[#1B8E53] text-white'
-                    : 'text-[#6E6A66] hover:text-[#1C1917]'
-                }`}
-              >
-                <MapIcon className="w-3.5 h-3.5" />
-                <span>{t('الخريطة', 'Map View')}</span>
-              </button>
-            </div>
+        {/* Search Input + List/Map Switcher Side-by-Side */}
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-[#6E6A66] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('بتدور على إيه؟ منتج أو محل', 'Search product or store')}
+              className="w-full ps-9 pe-3 py-2 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] text-xs sm:text-sm focus:outline-none focus:border-[#1B8E53] focus:bg-white"
+            />
+          </div>
+
+          {/* Compact List / Map Switcher */}
+          <div className="inline-flex items-center rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors ${
+                viewMode === 'list'
+                  ? 'bg-[#1B8E53] text-white'
+                  : 'text-[#6E6A66] hover:text-[#1C1917]'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              <span>{t('القائمة', 'List')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('map')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors ${
+                viewMode === 'map'
+                  ? 'bg-[#1B8E53] text-white'
+                  : 'text-[#6E6A66] hover:text-[#1C1917]'
+              }`}
+            >
+              <MapIcon className="w-3.5 h-3.5" />
+              <span>{t('الخريطة', 'Map')}</span>
+            </button>
           </div>
         </div>
 
-        {/* Search Input */}
-        <div className="relative">
-          <Search className="w-5 h-5 text-[#6E6A66] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('بتدور على إيه؟ منتج أو محل', 'What are you looking for? Product or store')}
-            className="w-full ps-11 pe-4 py-3 rounded-xl bg-[#FAF9F7] border border-[#EAE6E1] text-sm sm:text-base focus:outline-none focus:border-[#1B8E53] focus:bg-white"
-          />
-        </div>
-
         {/* Quick Search Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <span className="text-xs font-bold text-[#6E6A66] shrink-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <span className="text-[11px] font-bold text-[#6E6A66] shrink-0">
             {t('مقترحات:', 'Try:')}
           </span>
           {quickTerms.map((term) => (
@@ -286,7 +287,7 @@ export const StoresPage: React.FC = () => {
               key={term}
               type="button"
               onClick={() => setQuery(term)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold border whitespace-nowrap transition-colors shrink-0 ${
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap transition-colors shrink-0 ${
                 query.trim() === term
                   ? 'bg-[#E6F5EC] border-[#1B8E53] text-[#1B8E53]'
                   : 'bg-[#FAF9F7] border-[#EAE6E1] text-[#1C1917] hover:border-[#1B8E53]'
@@ -299,13 +300,13 @@ export const StoresPage: React.FC = () => {
 
         {/* Simple Filter Chips (hidden while searching) */}
         {!query.trim() && (
-          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#EAE6E1]">
+          <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#EAE6E1]">
             {filterChips.map((chip) => (
               <button
                 key={chip.id}
                 type="button"
                 onClick={() => setActiveFilter(chip.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors min-h-[38px] ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold border transition-colors ${
                   activeFilter === chip.id
                     ? 'bg-[#1B8E53] text-white border-[#1B8E53]'
                     : 'bg-[#FAF9F7] text-[#1C1917] border-[#EAE6E1] hover:border-[#1B8E53]'
@@ -319,7 +320,7 @@ export const StoresPage: React.FC = () => {
       </div>
 
       {/* Customer Search Radius Control */}
-      <RadiusControl matchingCount={filteredStores.length} />
+      <RadiusControl matchingCount={filteredStores.length} compact />
 
       {/* Map View */}
       {viewMode === 'map' && (

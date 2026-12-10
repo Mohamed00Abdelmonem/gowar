@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
@@ -19,6 +19,7 @@ import { Modal } from '../components/common/Modal';
 import { NotificationBell } from '../components/common/NotificationBell';
 import { LocationOnboardingModal } from '../components/location/LocationOnboardingModal';
 import { LocationPickerModal } from '../components/location/LocationPickerModal';
+import { LocationHandDrop } from '../components/location/LocationHandDrop';
 import {
   IS_BACKEND_API_ENABLED,
   getAccessToken,
@@ -47,6 +48,44 @@ export const CustomerLayout: React.FC = () => {
 
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showHandDrop, setShowHandDrop] = useState(false);
+  const locationSignature = `${customerLocation.lat.toFixed(4)}:${customerLocation.lng.toFixed(4)}:${customerLocation.formattedAddressAr}`;
+  const prevLocationSigRef = useRef(locationSignature);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const startTimer = window.setTimeout(() => {
+      setShowHandDrop(true);
+    }, 120);
+
+    return () => window.clearTimeout(startTimer);
+  }, []);
+
+  useEffect(() => {
+    if (prevLocationSigRef.current === locationSignature) return;
+    prevLocationSigRef.current = locationSignature;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const restartTimer = window.setTimeout(() => {
+      setShowHandDrop(true);
+    }, 80);
+
+    return () => window.clearTimeout(restartTimer);
+  }, [locationSignature]);
+
+  useEffect(() => {
+    if (!showHandDrop) return;
+    const hideTimer = window.setTimeout(() => setShowHandDrop(false), 2600);
+    return () => window.clearTimeout(hideTimer);
+  }, [showHandDrop]);
   const navigate = useNavigate();
   const location = useLocation();
   const isFavoritesActive = location.pathname.startsWith('/favorites');
@@ -83,28 +122,54 @@ export const CustomerLayout: React.FC = () => {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#EAE6E1]">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 md:flex-initial">
               <Link to="/" className="shrink-0" aria-label="Gowar Home">
                 <BrandLogo />
               </Link>
 
+              {/* Mobile Compact Address Selector (in header row) */}
+              <div className="relative flex md:hidden min-w-0 flex-1 max-w-[210px]">
+                <button
+                  type="button"
+                  onClick={() => setLocationModalOpen(true)}
+                  className={`flex w-full items-center gap-1.5 px-2 py-1.5 rounded-xl bg-[#FAF9F7] hover:bg-[#E6F5EC] border border-[#EAE6E1] text-start transition-colors min-w-0 ${
+                    showHandDrop ? 'gowar-location-tap border-[#1B8E53]/50' : ''
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5 text-[#1B8E53] shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[9px] text-[#6E6A66] leading-none">
+                      {t('التوصيل إلى:', 'Deliver to:')}
+                    </span>
+                    <span className="flex items-center gap-0.5 text-[11px] font-extrabold text-[#1C1917] truncate mt-0.5">
+                      <span className="truncate">{addressLabel}</span>
+                      <ChevronDown className="w-3 h-3 text-[#6E6A66] shrink-0" />
+                    </span>
+                  </div>
+                </button>
+              </div>
+
               {/* Desktop Address Selector */}
-              <button
-                type="button"
-                onClick={() => setLocationModalOpen(true)}
-                className="hidden md:flex items-center gap-2 px-3 py-2 rounded-xl bg-[#FAF9F7] hover:bg-[#E6F5EC] border border-[#EAE6E1] text-start transition-colors max-w-[260px] min-w-0"
-              >
-                <MapPin className="w-4 h-4 text-[#1B8E53] shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <span className="block text-[11px] text-[#6E6A66] leading-none">
-                    {t('التوصيل إلى', 'Delivering to')}
-                  </span>
-                  <span className="block text-xs font-bold text-[#1C1917] truncate mt-1">
-                    {addressLabel}
-                  </span>
-                </div>
-                <ChevronDown className="w-4 h-4 text-[#6E6A66] shrink-0" />
-              </button>
+              <div className="relative hidden md:flex max-w-[260px] min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setLocationModalOpen(true)}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl bg-[#FAF9F7] hover:bg-[#E6F5EC] border border-[#EAE6E1] text-start transition-colors max-w-[260px] min-w-0 ${
+                    showHandDrop ? 'gowar-location-tap border-[#1B8E53]/50' : ''
+                  }`}
+                >
+                  <MapPin className="w-4 h-4 text-[#1B8E53] shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[11px] text-[#6E6A66] leading-none">
+                      {t('التوصيل إلى', 'Delivering to')}
+                    </span>
+                    <span className="block text-xs font-bold text-[#1C1917] truncate mt-1">
+                      {addressLabel}
+                    </span>
+                  </div>
+                  <ChevronDown className="w-4 h-4 text-[#6E6A66] shrink-0" />
+                </button>
+              </div>
             </div>
 
             {/* Desktop Search */}
@@ -152,7 +217,7 @@ export const CustomerLayout: React.FC = () => {
 
               <Link
                 to="/profile"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#EAE6E1] text-xs font-bold text-[#1C1917] hover:bg-[#FAF9F7] transition-colors min-h-[40px]"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#EAE6E1] text-xs font-bold text-[#1C1917] hover:bg-[#FAF9F7] transition-colors min-h-[40px]"
                 aria-label={t('حسابي', 'Profile')}
               >
                 <User className="w-4 h-4 text-[#1B8E53]" />
@@ -165,7 +230,9 @@ export const CustomerLayout: React.FC = () => {
 
               <Link
                 to="/cart"
-                className="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1B8E53] hover:bg-[#147242] text-white text-xs font-bold transition-colors min-h-[40px]"
+                className={`${
+                  !hideStickyCart ? 'hidden md:inline-flex' : 'inline-flex'
+                } relative items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl bg-[#1B8E53] hover:bg-[#147242] text-white text-xs font-bold transition-colors min-h-[40px]`}
                 aria-label={t('سلة الطلبات', 'Shopping Cart')}
               >
                 <ShoppingCart className="w-4 h-4" />
@@ -177,36 +244,19 @@ export const CustomerLayout: React.FC = () => {
             </div>
           </div>
 
-          {/* Mobile Delivery Location Bar (hidden on Home page which has its own address bar) */}
-          {location.pathname !== '/' && (
-            <div className="mt-2.5 md:hidden">
-              <button
-                type="button"
-                onClick={() => setLocationModalOpen(true)}
-                className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FAF9F7] hover:bg-[#E6F5EC] border border-[#EAE6E1] text-start transition-colors min-w-0"
-              >
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <MapPin className="w-4 h-4 text-[#1B8E53] shrink-0" />
-                  <div className="min-w-0 flex-1 flex items-center gap-1.5">
-                    <span className="text-xs text-[#6E6A66] shrink-0">
-                      {t('التوصيل إلى:', 'Deliver to:')}
-                    </span>
-                    <span className="text-xs font-extrabold text-[#1C1917] truncate">
-                      {addressLabel}
-                    </span>
-                  </div>
-                </div>
-                <span className="text-[11px] font-bold text-[#1B8E53] shrink-0">
-                  {t('تغيير', 'Change')}
-                </span>
-              </button>
-            </div>
-          )}
+          {/* Mobile Delivery Location Bar removed — address selector is now compact in the top header */}
         </div>
       </header>
 
       {/* Page Body */}
-      <main className="flex-1">
+      <main
+        className={`relative z-20 flex-1 bg-[#FAF9F7] ${
+          showHandDrop
+            ? 'gowar-curtain-pull rounded-t-3xl shadow-[0_-12px_36px_rgba(28,25,23,0.12)] border-t border-[#EAE6E1]'
+            : ''
+        }`}
+      >
+        <LocationHandDrop visible={showHandDrop} />
         <Outlet />
       </main>
 
@@ -263,33 +313,30 @@ export const CustomerLayout: React.FC = () => {
         </footer>
       )}
 
-      {/* Sticky Bottom Cart Summary Bar when items exist */}
+      {/* Sticky Bottom Cart Summary Pill when items exist */}
       {!hideStickyCart && (
-        <div className="fixed bottom-[72px] md:bottom-5 inset-x-3 md:inset-x-auto md:end-6 z-40">
+        <div className="fixed bottom-[74px] md:bottom-5 inset-x-3 md:inset-x-auto md:end-6 z-40">
           <Link
             to="/cart"
-            className="max-w-md mx-auto md:w-96 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#1B8E53] hover:bg-[#147242] text-white shadow-xl transition-colors"
+            className="max-w-md mx-auto md:w-88 flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[#166D3F] hover:bg-[#125933] text-white shadow-xl shadow-[#166D3F]/25 border border-white/15 transition-colors"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-white text-[#1B8E53] flex items-center justify-center font-extrabold text-sm shrink-0">
-                {cartCount}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
+                <ShoppingCart className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <span className="block text-[11px] text-orange-100 truncate">
-                  {cartMerchant
-                    ? language === 'ar'
-                      ? cartMerchant.nameAr
-                      : cartMerchant.nameEn
-                    : t('سلتك الحالية', 'Your Cart')}
+                <span className="block text-xs sm:text-sm font-extrabold leading-tight">
+                  {t(`عرض السلة (${cartCount})`, `View Cart (${cartCount})`)}
                 </span>
-                <span className="text-sm font-extrabold">
-                  {formatEGP(cartSubtotal, language)}
-                </span>
+                {cartMerchant && (
+                  <span className="block text-[10px] text-emerald-100/90 truncate">
+                    {language === 'ar' ? cartMerchant.nameAr : cartMerchant.nameEn}
+                  </span>
+                )}
               </div>
             </div>
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#1B8E53] text-xs font-extrabold shrink-0">
-              <ShoppingCart className="w-4 h-4" />
-              <span>{t('افتح السلة', 'Open Cart')}</span>
+            <span className="px-3 py-1 rounded-xl bg-white text-[#166D3F] text-xs sm:text-sm font-extrabold shrink-0">
+              {formatEGP(cartSubtotal, language)}
             </span>
           </Link>
         </div>

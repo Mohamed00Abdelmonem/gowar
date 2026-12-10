@@ -45,6 +45,7 @@ export const PromoBannerCarousel: React.FC<PromoBannerCarouselProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
+  const [hasSwitchedSlide, setHasSwitchedSlide] = useState<boolean>(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const touchStartX = useRef<number | null>(null);
@@ -82,11 +83,13 @@ export const PromoBannerCarousel: React.FC<PromoBannerCarouselProps> = ({
 
   const goNext = useCallback(() => {
     if (total <= 1) return;
+    setHasSwitchedSlide(true);
     setActiveIndex((prev) => (prev + 1) % total);
   }, [total]);
 
   const goPrev = useCallback(() => {
     if (total <= 1) return;
+    setHasSwitchedSlide(true);
     setActiveIndex((prev) => (prev - 1 + total) % total);
   }, [total]);
 
@@ -208,167 +211,161 @@ export const PromoBannerCarousel: React.FC<PromoBannerCarouselProps> = ({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="relative w-full rounded-2xl overflow-hidden border border-[#EAE6E1] shadow-sm bg-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1B8E53]"
+      className="relative w-full pt-7 sm:pt-11 focus:outline-none"
     >
-      {/* Fixed aspect-ratio track prevents layout shift */}
-      <div className="relative w-full aspect-[16/8] sm:aspect-[21/7] min-h-[190px] max-h-[340px] overflow-hidden">
-        <div
-          className="flex h-full transition-transform duration-500 ease-out"
-          style={{
-            transform: `translateX(${(isRtl ? 1 : -1) * safeIndex * 100}%)`,
-          }}
-        >
-          {promotions.map((promo, idx) => {
-            const title = language === 'ar' ? promo.titleAr : promo.titleEn;
-            const description =
-              language === 'ar' ? promo.descriptionAr : promo.descriptionEn;
-            const discountLabel =
-              language === 'ar' ? promo.discountLabelAr : promo.discountLabelEn;
-            const ctaText = language === 'ar' ? promo.ctaTextAr : promo.ctaTextEn;
-            const overlayHex = promo.overlayColor || '#1C1917';
-            const isNearActive =
-              idx === safeIndex ||
-              idx === (safeIndex + 1) % total ||
-              idx === (safeIndex - 1 + total) % total;
+      {/* Main Green Banner with overflow-visible so the 3D transparent basket pops above the top edge */}
+      <div className="relative w-full overflow-visible rounded-2xl sm:rounded-3xl bg-gradient-to-l from-[#144D29] via-[#1B5E32] to-[#21703D] shadow-md min-h-[168px] sm:min-h-[210px] flex items-center">
+        {promotions.map((promo, idx) => {
+          const isActive = idx === safeIndex;
+          const title = language === 'ar' ? promo.titleAr : promo.titleEn;
+          const description =
+            language === 'ar' ? promo.descriptionAr : promo.descriptionEn;
+          const discountLabel =
+            language === 'ar' ? promo.discountLabelAr : promo.discountLabelEn;
+          const ctaText = language === 'ar' ? promo.ctaTextAr : promo.ctaTextEn;
 
-            return (
-              <div
-                key={promo.id}
-                role="group"
-                aria-roledescription="slide"
-                aria-label={`${idx + 1} / ${total}: ${title}`}
-                aria-hidden={idx !== safeIndex}
-                className="relative w-full h-full shrink-0 cursor-pointer select-none"
-                onClick={() => handleBannerClick(promo)}
-              >
-                {isNearActive && (
-                  <picture>
-                    {promo.mobileImage ? (
-                      <source
-                        media="(max-width: 639px)"
-                        srcSet={promo.mobileImage}
-                      />
-                    ) : null}
-                    <img
-                      src={promo.image}
-                      alt={title}
-                      loading={idx === 0 ? 'eager' : 'lazy'}
-                      decoding="async"
-                      className="absolute inset-0 w-full h-full object-cover object-center"
+          return (
+            <div
+              key={promo.id}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${idx + 1} / ${total}: ${title}`}
+              aria-hidden={!isActive}
+              onClick={() => isActive && handleBannerClick(promo)}
+              className={`w-full transition-opacity duration-500 ease-out select-none ${
+                isActive
+                  ? 'relative opacity-100 z-10 cursor-pointer'
+                  : 'absolute inset-0 opacity-0 z-0 pointer-events-none'
+              }`}
+            >
+              {/* Frameless 3D Transparent Product Image Pop-Out on the end (left in RTL) side */}
+              <div className="pointer-events-none absolute bottom-1 sm:bottom-2 end-1.5 sm:end-6 w-[43%] sm:w-[36%] max-w-[270px] flex items-end justify-center z-20">
+                <picture className="w-full flex items-end justify-center">
+                  {promo.mobileImage ? (
+                    <source
+                      media="(max-width: 639px)"
+                      srcSet={promo.mobileImage}
                     />
-                  </picture>
+                  ) : null}
+                  <img
+                    src={promo.image}
+                    alt={title}
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    style={
+                      isActive
+                        ? { animationDelay: hasSwitchedSlide ? '60ms' : '1550ms' }
+                        : undefined
+                    }
+                    className={`h-[190px] sm:h-[248px] w-auto max-w-full object-contain object-bottom drop-shadow-[0_14px_22px_rgba(0,0,0,0.36)] ${
+                      isActive ? 'gowar-basket-slide-in' : ''
+                    }`}
+                  />
+                </picture>
+              </div>
+
+              {/* RTL Text Content & Orange CTA cleanly aligned on the start (right) side */}
+              <div className="relative z-10 flex flex-col justify-center ps-4 pe-[43%] sm:ps-8 sm:pe-[40%] py-4 sm:py-6 space-y-1.5 sm:space-y-2.5 text-white">
+                {discountLabel && (
+                  <span className="inline-flex items-center gap-1 self-start px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-xs border border-white/20 text-amber-200 text-[10px] sm:text-xs font-extrabold">
+                    <Sparkles className="w-3 h-3 shrink-0" />
+                    <span>{discountLabel}</span>
+                  </span>
                 )}
 
-                {/* Gradient overlay for high contrast readability */}
-                <div
-                  className="absolute inset-0 pointer-events-none"
-                  style={{
-                    background: isRtl
-                      ? `linear-gradient(270deg, ${overlayHex}E8 0%, ${overlayHex}A6 48%, ${overlayHex}26 100%)`
-                      : `linear-gradient(90deg, ${overlayHex}E8 0%, ${overlayHex}A6 48%, ${overlayHex}26 100%)`,
-                  }}
-                />
+                <h2 className="text-sm sm:text-xl lg:text-2xl font-extrabold leading-snug line-clamp-2 drop-shadow-xs">
+                  {title}
+                </h2>
 
-                <div className="relative z-10 h-full flex flex-col justify-center px-5 sm:px-10 py-5 max-w-xl space-y-2 sm:space-y-3 text-white">
-                  {discountLabel && (
-                    <span className="inline-flex items-center gap-1.5 self-start px-3 py-1 rounded-full bg-[#1B8E53] text-white text-[11px] sm:text-xs font-extrabold shadow-xs">
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                      <span>{discountLabel}</span>
-                    </span>
-                  )}
+                {description && (
+                  <p className="text-[11px] sm:text-sm text-emerald-50/90 line-clamp-2 leading-snug">
+                    {description}
+                  </p>
+                )}
 
-                  <h2 className="text-lg sm:text-2xl lg:text-3xl font-extrabold leading-tight line-clamp-2 drop-shadow-xs">
-                    {title}
-                  </h2>
-
-                  {description && (
-                    <p className="text-xs sm:text-sm text-white/90 line-clamp-2 leading-relaxed">
-                      {description}
-                    </p>
-                  )}
-
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleBannerClick(promo);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-white hover:bg-[#E6F5EC] text-[#1B8E53] text-xs sm:text-sm font-extrabold shadow-sm transition-colors"
-                    >
-                      <span>{ctaText}</span>
-                    </button>
-                  </div>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleBannerClick(promo);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-1.5 sm:py-2.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs sm:text-sm font-extrabold shadow-md shadow-black/20 transition-colors"
+                  >
+                    <span>{ctaText}</span>
+                  </button>
                 </div>
               </div>
+            </div>
+          );
+        })}
+
+        {/* Previous / Next Controls */}
+        {total > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                goPrev();
+              }}
+              aria-label={t('البانر السابق', 'Previous banner')}
+              className="hidden sm:flex items-center justify-center w-9 h-9 rounded-full bg-black/25 hover:bg-black/50 text-white backdrop-blur-xs absolute top-1/2 -translate-y-1/2 start-3 z-30 transition-colors"
+            >
+              {isRtl ? (
+                <ChevronRight className="w-5 h-5" />
+              ) : (
+                <ChevronLeft className="w-5 h-5" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                goNext();
+              }}
+              aria-label={t('البانر التالي', 'Next banner')}
+              className="hidden sm:flex items-center justify-center w-9 h-9 rounded-full bg-black/25 hover:bg-black/50 text-white backdrop-blur-xs absolute top-1/2 -translate-y-1/2 end-3 z-30 transition-colors"
+            >
+              {isRtl ? (
+                <ChevronLeft className="w-5 h-5" />
+              ) : (
+                <ChevronRight className="w-5 h-5" />
+              )}
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Pagination Indicators cleanly below banner */}
+      {total > 1 && (
+        <div
+          role="tablist"
+          aria-label={t('مؤشرات البانرات', 'Banner pagination')}
+          className="mt-2.5 flex items-center justify-center gap-1.5"
+        >
+          {promotions.map((promo, idx) => {
+            const active = idx === safeIndex;
+            return (
+              <button
+                key={promo.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-current={active ? 'true' : undefined}
+                aria-label={t(`عرض البانر ${idx + 1}`, `Show banner ${idx + 1}`)}
+                onClick={() => {
+                  setHasSwitchedSlide(true);
+                  setActiveIndex(idx);
+                }}
+                className={`h-1.5 rounded-full transition-all ${
+                  active ? 'w-6 bg-[#1B8E53]' : 'w-1.5 bg-[#D6D3CE] hover:bg-[#1B8E53]/60'
+                }`}
+              />
             );
           })}
         </div>
-      </div>
-
-      {/* Previous / Next Controls */}
-      {total > 1 && (
-        <>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              goPrev();
-            }}
-            aria-label={t('البانر السابق', 'Previous banner')}
-            className="hidden sm:flex items-center justify-center w-9 h-9 rounded-full bg-black/40 hover:bg-black/65 text-white backdrop-blur-xs absolute top-1/2 -translate-y-1/2 start-3 z-20 transition-colors"
-          >
-            {isRtl ? (
-              <ChevronRight className="w-5 h-5" />
-            ) : (
-              <ChevronLeft className="w-5 h-5" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              goNext();
-            }}
-            aria-label={t('البانر التالي', 'Next banner')}
-            className="hidden sm:flex items-center justify-center w-9 h-9 rounded-full bg-black/40 hover:bg-black/65 text-white backdrop-blur-xs absolute top-1/2 -translate-y-1/2 end-3 z-20 transition-colors"
-          >
-            {isRtl ? (
-              <ChevronLeft className="w-5 h-5" />
-            ) : (
-              <ChevronRight className="w-5 h-5" />
-            )}
-          </button>
-
-          {/* Pagination Indicators */}
-          <div
-            role="tablist"
-            aria-label={t('مؤشرات البانرات', 'Banner pagination')}
-            className="absolute bottom-3 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/35 backdrop-blur-xs"
-          >
-            {promotions.map((promo, idx) => {
-              const active = idx === safeIndex;
-              return (
-                <button
-                  key={promo.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  aria-current={active ? 'true' : undefined}
-                  aria-label={t(`عرض البانر ${idx + 1}`, `Show banner ${idx + 1}`)}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveIndex(idx);
-                  }}
-                  className={`h-2 rounded-full transition-all ${
-                    active ? 'w-6 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'
-                  }`}
-                />
-              );
-            })}
-          </div>
-        </>
       )}
     </section>
   );
