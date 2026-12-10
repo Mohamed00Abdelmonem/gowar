@@ -214,7 +214,7 @@ export const PromoBannerCarousel: React.FC<PromoBannerCarouselProps> = ({
       className="relative w-full pt-7 sm:pt-11 focus:outline-none"
     >
       {/* Main Banner with overflow-visible so the optional 3D pop-out image breaks above the top edge */}
-      <div className="relative w-full overflow-visible rounded-2xl sm:rounded-3xl bg-[#1B5E32] shadow-md min-h-[168px] sm:min-h-[210px] flex items-center">
+      <div className="relative w-full overflow-visible rounded-2xl sm:rounded-3xl shadow-md">
         {promotions.map((promo, idx) => {
           const isActive = idx === safeIndex;
           const title = language === 'ar' ? promo.titleAr : promo.titleEn;
@@ -236,7 +236,9 @@ export const PromoBannerCarousel: React.FC<PromoBannerCarouselProps> = ({
               aria-label={`${idx + 1} / ${total}: ${title}`}
               aria-hidden={!isActive}
               onClick={() => isActive && handleBannerClick(promo)}
-              className={`w-full transition-opacity duration-500 ease-out select-none ${
+              className={`w-full min-h-[168px] sm:min-h-[210px] flex items-center rounded-2xl sm:rounded-3xl transition-opacity duration-500 ease-out select-none ${
+                promo.image ? 'bg-transparent' : 'bg-[#1B5E32]'
+              } ${
                 isActive
                   ? 'relative opacity-100 z-10 cursor-pointer'
                   : 'absolute inset-0 opacity-0 z-0 pointer-events-none'
