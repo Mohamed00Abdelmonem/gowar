@@ -127,11 +127,6 @@ export const CustomerHomePage: React.FC = () => {
     return nearbyEvaluated;
   }, [approvedMerchants, customerLocation, nearbyEvaluated, homeFilter, storeIdsWithOffers]);
 
-  const popularStores = useMemo(
-    () => [...approvedMerchants].sort((a, b) => b.rating - a.rating).slice(0, 3),
-    [approvedMerchants]
-  );
-
   const frequentProducts = useMemo(() => {
     const approvedIds = new Set(approvedMerchants.map((m) => m.id));
     return products
@@ -406,27 +401,6 @@ export const CustomerHomePage: React.FC = () => {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {frequentProducts.map((product) => (
             <ProductCard key={product.id} product={product} showStoreBadge />
-          ))}
-        </div>
-      </section>
-
-      {/* 7. Popular Stores */}
-      <section className="space-y-3.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg sm:text-xl font-extrabold text-[#1C1917]">
-            {t('محلات مشهورة في منطقتك', 'Popular Neighborhood Stores')}
-          </h2>
-          <Link
-            to="/stores"
-            className="text-xs font-bold text-[#1B8E53] hover:underline inline-flex items-center gap-1"
-          >
-            <span>{t('كل المحلات', 'All stores')}</span>
-            <ArrowIcon className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {popularStores.map((store) => (
-            <StoreCard key={store.id} merchant={store} />
           ))}
         </div>
       </section>
