@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Heart, MapPin } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Heart } from 'lucide-react';
 import type { Merchant } from '../../types';
 import { useApp } from '../../context/AppContext';
 import {
@@ -35,20 +35,6 @@ export const StoreCard: React.FC<StoreCardProps> = ({
   const distanceKm = distanceKmOverride ?? availability.distanceKm;
 
   if (variant === 'compact') {
-    const isFreeDelivery =
-      availability.isDeliverable && merchant.delivery.deliveryFee === 0;
-    const deliveryBadgeText =
-      availability.deliveryStatus === 'pickup_only'
-        ? t('استلام من المحل', 'Pickup only')
-        : !availability.isDeliverable
-          ? t('خارج نطاق التوصيل', 'Out of range')
-          : isFreeDelivery
-            ? t('توصيل مجاني', 'Free delivery')
-            : t(
-                `توصيل ${formatEGP(merchant.delivery.deliveryFee, language)}`,
-                `Delivery ${formatEGP(merchant.delivery.deliveryFee, language)}`
-              );
-
     return (
       <Link
         to={`/stores/${merchant.id}`}
@@ -93,31 +79,58 @@ export const StoreCard: React.FC<StoreCardProps> = ({
           </button>
         </div>
 
-        <div className="p-3 flex-1 flex flex-col justify-between gap-2 text-center">
-          <div className="space-y-1">
-            <h3 className="text-sm font-extrabold text-[#1C1917] truncate">
-              {storeName}
-            </h3>
-            <p className="text-[11px] text-[#6E6A66] flex items-center justify-center gap-1 truncate">
-              <MapPin className="w-3.5 h-3.5 text-[#1B8E53] shrink-0" />
-              <span>
-                {formatDistanceShort(distanceKm, language)} •{' '}
-                {merchant.delivery.deliveryTimeMin} {t('دقيقة', 'min')}
+        <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
+          <div className="flex items-center gap-2">
+            <SafeImage
+              src={merchant.logo}
+              alt={storeName}
+              className="w-9 h-9 rounded-xl border border-[#EAE6E1] object-cover bg-white shrink-0"
+            />
+            <div className="min-w-0 flex-1 text-start">
+              <h3 className="text-sm font-extrabold text-[#1C1917] truncate">
+                {storeName}
+              </h3>
+              <span className="block text-[10px] font-semibold text-[#6E6A66] truncate">
+                {getStoreTypeLabel(merchant.type, language)}
               </span>
-            </p>
+            </div>
           </div>
 
-          <span
-            className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[11px] font-bold mx-auto ${
-              isFreeDelivery
-                ? 'bg-[#E6F5EC] text-[#1B8E53]'
-                : availability.isDeliverable
-                  ? 'bg-[#FAF9F7] text-[#1C1917] border border-[#EAE6E1]'
-                  : 'bg-amber-50 text-amber-800'
-            }`}
-          >
-            {deliveryBadgeText}
-          </span>
+          <div className="grid grid-cols-3 gap-1.5 text-center bg-[#FAF9F7] rounded-xl p-2 border border-[#EAE6E1]">
+            <div>
+              <span className="block text-[10px] text-[#6E6A66]">{t('المسافة', 'Distance')}</span>
+              <span className="text-xs font-extrabold text-[#1C1917]">
+                {formatDistanceShort(distanceKm, language)}
+              </span>
+            </div>
+            <div className="border-x border-[#EAE6E1] px-1">
+              <span className="block text-[10px] text-[#6E6A66]">{t('التوصيل', 'Delivery')}</span>
+              <span
+                className={`text-xs font-extrabold ${
+                  availability.isDeliverable ? 'text-[#1B8E53]' : 'text-amber-700'
+                }`}
+              >
+                {availability.deliveryStatus === 'pickup_only'
+                  ? t('استلام', 'Pickup')
+                  : !availability.isDeliverable
+                    ? t('غير متاح', 'N/A')
+                    : merchant.delivery.deliveryFee === 0
+                      ? t('مجاني', 'Free')
+                      : formatEGP(merchant.delivery.deliveryFee, language)}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[10px] text-[#6E6A66]">{t('الوقت', 'ETA')}</span>
+              <span className="text-xs font-extrabold text-[#1C1917]">
+                {merchant.delivery.deliveryTimeMin} {t('دقيقة', 'min')}
+              </span>
+            </div>
+          </div>
+
+          <div className="w-full py-2 px-3 rounded-xl bg-[#E6F5EC] group-hover:bg-[#1B8E53] text-[#1B8E53] group-hover:text-white text-xs font-extrabold transition-colors flex items-center justify-center gap-1.5">
+            <span>{t('شوف المنتجات', 'View Products')}</span>
+            <ArrowIcon className="w-3.5 h-3.5" />
+          </div>
         </div>
       </Link>
     );

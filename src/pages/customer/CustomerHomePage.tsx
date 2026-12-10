@@ -152,7 +152,7 @@ export const CustomerHomePage: React.FC = () => {
   const ArrowIcon = language === 'ar' ? ArrowLeft : ArrowRight;
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-5 sm:space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-5 space-y-5 sm:space-y-8">
       {/* 1. Compact Search Bar + Visual Quick Search Chips */}
       <section className="space-y-3">
         <form onSubmit={handleSearch} className="flex gap-2">
@@ -352,14 +352,23 @@ export const CustomerHomePage: React.FC = () => {
                 </div>
               }
             />
+          ) : filteredNearby.length === 1 ? (
+            <div className="flex justify-center">
+              <div className="w-full max-w-[340px] sm:max-w-[380px]">
+                <StoreCard
+                  merchant={filteredNearby[0].merchant}
+                  distanceKmOverride={filteredNearby[0].distanceKm}
+                />
+              </div>
+            </div>
           ) : (
             <>
-              {/* Mobile: Horizontal Carousel with prominent store cards + peek of next */}
-              <div className="flex md:hidden gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1 -mx-3 px-3">
+              {/* Mobile: Horizontal Carousel with comfortable screen-edge breathing room */}
+              <div className="flex md:hidden gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1 px-0.5">
                 {filteredNearby.slice(0, 10).map(({ merchant, distanceKm }) => (
                   <div
                     key={merchant.id}
-                    className="w-[62%] min-w-[220px] max-w-[260px] shrink-0 snap-start"
+                    className="w-[74%] min-w-[248px] max-w-[290px] shrink-0 snap-start"
                   >
                     <StoreCard
                       merchant={merchant}
