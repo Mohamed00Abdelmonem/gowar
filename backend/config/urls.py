@@ -44,7 +44,7 @@ class RobotsTxtView(View):
 
 class SitemapXmlView(View):
     def get(self, request):
-        from apps.stores.models import Store, StoreStatus
+        from apps.stores.models import Store
 
         base_url = request.build_absolute_uri("/").rstrip("/")
         urls = [
@@ -52,7 +52,7 @@ class SitemapXmlView(View):
             {"loc": f"{base_url}/stores", "changefreq": "hourly", "priority": "0.9", "lastmod": ""},
         ]
 
-        approved_stores = Store.objects.filter(status=StoreStatus.APPROVED).only("id", "updated_at")
+        approved_stores = Store.objects.filter(status="approved").only("id", "updated_at")
         for store in approved_stores:
             lastmod = store.updated_at.date().isoformat() if store.updated_at else ""
             urls.append(
