@@ -1,5 +1,6 @@
 import { apiRequest, IS_BACKEND_API_ENABLED } from './apiClient';
-import promoBannerImg from '../assets/promo-basket.png';
+import promoBannerImg from '../assets/promo-banner.jpg';
+import promoBasketImg from '../assets/promo-basket.png';
 import type {
   AdminPromotion,
   Promotion,
@@ -14,7 +15,7 @@ import {
   type BackendPublicPromotionPayload,
 } from './promotionsHelpers';
 
-const DEMO_PROMOTIONS_KEY = 'gowar_demo_promotions_v2';
+const DEMO_PROMOTIONS_KEY = 'gowar_demo_promotions_v3';
 let memoryDemoPromotions: AdminPromotion[] | null = null;
 
 function createDefaultDemoPromotions(): AdminPromotion[] {
@@ -32,9 +33,9 @@ function createDefaultDemoPromotions(): AdminPromotion[] {
       discountLabelAr: 'خصم حتى 25%',
       discountLabelEn: 'Up to 25% OFF',
       image: promoBannerImg,
-      mobileImage: promoBannerImg,
+      mobileImage: promoBasketImg,
       imageUrlRaw: promoBannerImg,
-      mobileImageUrlRaw: promoBannerImg,
+      mobileImageUrlRaw: promoBasketImg,
       promotionType: 'general',
       targetStoreId: null,
       targetProductId: null,
@@ -69,9 +70,9 @@ function createDefaultDemoPromotions(): AdminPromotion[] {
       discountLabelAr: 'توصيل سريع',
       discountLabelEn: 'Fast Delivery',
       image: promoBannerImg,
-      mobileImage: promoBannerImg,
+      mobileImage: promoBasketImg,
       imageUrlRaw: promoBannerImg,
-      mobileImageUrlRaw: promoBannerImg,
+      mobileImageUrlRaw: promoBasketImg,
       promotionType: 'store',
       targetStoreId: 'm-1',
       targetStoreNameAr: 'ماركت البركة',

@@ -213,8 +213,8 @@ export const PromoBannerCarousel: React.FC<PromoBannerCarouselProps> = ({
       onTouchEnd={handleTouchEnd}
       className="relative w-full pt-7 sm:pt-11 focus:outline-none"
     >
-      {/* Main Green Banner with overflow-visible so the 3D transparent basket pops above the top edge */}
-      <div className="relative w-full overflow-visible rounded-2xl sm:rounded-3xl bg-gradient-to-l from-[#144D29] via-[#1B5E32] to-[#21703D] shadow-md min-h-[168px] sm:min-h-[210px] flex items-center">
+      {/* Main Banner with overflow-visible so the optional 3D pop-out image breaks above the top edge */}
+      <div className="relative w-full overflow-visible rounded-2xl sm:rounded-3xl bg-[#1B5E32] shadow-md min-h-[168px] sm:min-h-[210px] flex items-center">
         {promotions.map((promo, idx) => {
           const isActive = idx === safeIndex;
           const title = language === 'ar' ? promo.titleAr : promo.titleEn;
@@ -223,6 +223,10 @@ export const PromoBannerCarousel: React.FC<PromoBannerCarouselProps> = ({
           const discountLabel =
             language === 'ar' ? promo.discountLabelAr : promo.discountLabelEn;
           const ctaText = language === 'ar' ? promo.ctaTextAr : promo.ctaTextEn;
+          const overlayHex = promo.overlayColor || '#13442A';
+          const hasPopoutThumbnail = Boolean(
+            promo.mobileImage && promo.mobileImage !== promo.image
+          );
 
           return (
             <div
@@ -238,18 +242,33 @@ export const PromoBannerCarousel: React.FC<PromoBannerCarouselProps> = ({
                   : 'absolute inset-0 opacity-0 z-0 pointer-events-none'
               }`}
             >
-              {/* Frameless 3D Transparent Product Image Pop-Out on the end (left in RTL) side */}
-              <div className="pointer-events-none absolute bottom-1 sm:bottom-2 end-1.5 sm:end-6 w-[43%] sm:w-[36%] max-w-[270px] flex items-end justify-center z-20">
-                <picture className="w-full flex items-end justify-center">
-                  {promo.mobileImage ? (
-                    <source
-                      media="(max-width: 639px)"
-                      srcSet={promo.mobileImage}
-                    />
-                  ) : null}
+              {/* Full-bleed dynamic background image chosen from dashboard */}
+              {promo.image && (
+                <div className="absolute inset-0 rounded-2xl sm:rounded-3xl overflow-hidden pointer-events-none">
                   <img
                     src={promo.image}
                     alt={title}
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    className="w-full h-full object-cover object-center"
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: isRtl
+                        ? `linear-gradient(270deg, ${overlayHex}E8 0%, ${overlayHex}B3 48%, ${overlayHex}26 100%)`
+                        : `linear-gradient(90deg, ${overlayHex}E8 0%, ${overlayHex}B3 48%, ${overlayHex}26 100%)`,
+                    }}
+                  />
+                </div>
+              )}
+
+              {/* Optional Frameless 3D Pop-Out Thumbnail Image chosen from dashboard */}
+              {hasPopoutThumbnail && (
+                <div className="pointer-events-none absolute bottom-1 sm:bottom-2 end-1.5 sm:end-6 w-[43%] sm:w-[36%] max-w-[270px] flex items-end justify-center z-20">
+                  <img
+                    src={promo.mobileImage}
+                    alt=""
                     loading={idx === 0 ? 'eager' : 'lazy'}
                     decoding="async"
                     style={
@@ -261,11 +280,15 @@ export const PromoBannerCarousel: React.FC<PromoBannerCarouselProps> = ({
                       isActive ? 'gowar-basket-slide-in' : ''
                     }`}
                   />
-                </picture>
-              </div>
+                </div>
+              )}
 
               {/* RTL Text Content & Orange CTA cleanly aligned on the start (right) side */}
-              <div className="relative z-10 flex flex-col justify-center ps-4 pe-[43%] sm:ps-8 sm:pe-[40%] py-4 sm:py-6 space-y-1.5 sm:space-y-2.5 text-white">
+              <div
+                className={`relative z-10 flex flex-col justify-center ps-4 sm:ps-8 py-4 sm:py-6 space-y-1.5 sm:space-y-2.5 text-white ${
+                  hasPopoutThumbnail ? 'pe-[43%] sm:pe-[40%]' : 'pe-4 sm:pe-8 max-w-xl'
+                }`}
+              >
                 {discountLabel && (
                   <span className="inline-flex items-center gap-1 self-start px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-xs border border-white/20 text-amber-200 text-[10px] sm:text-xs font-extrabold">
                     <Sparkles className="w-3 h-3 shrink-0" />

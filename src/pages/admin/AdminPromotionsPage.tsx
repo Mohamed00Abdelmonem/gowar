@@ -925,11 +925,11 @@ export const AdminPromotionsPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-2 p-3 rounded-xl border border-[#EAE6E1]">
               <label className="block text-xs font-bold text-[#1C1917]">
-                {t('صورة البانر الرئيسية *', 'Desktop Banner Image *')}
+                {t('صورة خلفية البانر الرئيسية *', 'Banner Background Image *')}
               </label>
               <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#FAF9F7] border border-dashed border-[#1B8E53] text-xs font-bold text-[#1B8E53] cursor-pointer hover:bg-[#E6F5EC]">
                 <Upload className="w-4 h-4" />
-                <span>{imageFile ? imageFile.name : t('رفع صورة (JPEG/PNG/WEBP)', 'Upload Image')}</span>
+                <span>{imageFile ? imageFile.name : t('رفع صورة الخلفية (JPEG/PNG/WEBP)', 'Upload Background Image')}</span>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -941,21 +941,21 @@ export const AdminPromotionsPage: React.FC = () => {
                 type="url"
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
-                placeholder={t('أو أدخل رابط الصورة URL', 'Or paste image URL')}
+                placeholder={t('أو أدخل رابط صورة الخلفية URL', 'Or paste background image URL')}
                 className="w-full px-3 py-1.5 rounded-lg border border-[#EAE6E1] text-xs"
               />
             </div>
 
             <div className="space-y-2 p-3 rounded-xl border border-[#EAE6E1]">
               <label className="block text-xs font-bold text-[#1C1917]">
-                {t('صورة الموبايل (اختياري)', 'Mobile Image (Optional)')}
+                {t('الصورة المصغرة البارزة 3D (اختياري — PNG شفاف)', '3D Pop-Out Thumbnail (Optional — Transparent PNG)')}
               </label>
               <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#FAF9F7] border border-dashed border-[#EAE6E1] text-xs font-bold text-[#6E6A66] cursor-pointer hover:bg-slate-50">
                 <Upload className="w-4 h-4" />
                 <span>
                   {mobileImageFile
                     ? mobileImageFile.name
-                    : t('رفع صورة مخصصة للموبايل', 'Upload Mobile Image')}
+                    : t('رفع الصورة المصغرة البارزة (PNG شفاف)', 'Upload 3D Pop-Out Image')}
                 </span>
                 <input
                   type="file"
@@ -968,7 +968,7 @@ export const AdminPromotionsPage: React.FC = () => {
                 type="url"
                 value={mobileImageUrl}
                 onChange={(e) => setMobileImageUrl(e.target.value)}
-                placeholder={t('أو رابط صورة الموبايل URL', 'Or paste mobile image URL')}
+                placeholder={t('أو رابط الصورة المصغرة URL', 'Or paste 3D thumbnail URL')}
                 className="w-full px-3 py-1.5 rounded-lg border border-[#EAE6E1] text-xs"
               />
             </div>
