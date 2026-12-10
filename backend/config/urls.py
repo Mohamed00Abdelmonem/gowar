@@ -1,8 +1,13 @@
+import html
+import json
 import logging
+import re
+from urllib.request import urlopen
 from xml.sax.saxutils import escape as xml_escape
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
+from django.core.cache import cache
 from django.db import connection
 from django.http import HttpResponse
 from django.urls import include, path
@@ -87,6 +92,149 @@ class SitemapXmlView(View):
         return HttpResponse(xml, content_type="application/xml; charset=utf-8")
 
 
+class StoreMetaHtmlView(View):
+    """Injects dynamic store SEO & OpenGraph tags into the SPA index.html."""
+
+    def _get_base_html(self) -> str:
+        cached = cache.get("gowar_spa_index_html_v1")
+        if cached:
+            return cached
+        try:
+            with urlopen("http://frontend/index.html", timeout=1.5) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+                if "<title>" in raw:
+                    cache.set("gowar_spa_index_html_v1", raw, 30)
+                return raw
+        except Exception:
+            logger.warning("Could not fetch frontend index.html for meta injection")
+            return ""
+
+    def get(self, request, store_id):
+        from apps.stores.models import Store
+
+        raw_html = self._get_base_html()
+        if not raw_html:
+            return HttpResponse(status=503)
+
+        store = Store.objects.filter(
+            id=store_id, approval_status="approved", is_active=True
+        ).first()
+        if not store:
+            return HttpResponse(raw_html, content_type="text/html; charset=utf-8")
+
+        base_url = request.build_absolute_uri("/").rstrip("/")
+        store_url = f"{base_url}/stores/{store.id}"
+        title = f"{store.name} | اطلب أونلاين من جوار (Gowar)"
+        address_part = f" ({store.address})" if store.address else ""
+        description = (
+            f"اطلب كل احتياجاتك من {store.name}{address_part} عبر جوار. "
+            "تصفح المنتجات والأسعار واطلب توصيل سريع لباب بيتك."
+        )
+
+        raw_image = ""
+        if store.cover_image:
+            raw_image = store.cover_image.url
+        elif store.cover_image_url:
+            raw_image = store.cover_image_url
+        elif store.logo:
+            raw_image = store.logo.url
+        elif store.logo_url:
+            raw_image = store.logo_url
+
+        if raw_image:
+            image_url = (
+                raw_image
+                if raw_image.startswith("http")
+                else f"{base_url}{'' if raw_image.startswith('/') else '/'}{raw_image}"
+            )
+        else:
+            image_url = f"{base_url}/pwa-512x512.png"
+
+        esc_title = html.escape(title, quote=True)
+        esc_desc = html.escape(description, quote=True)
+        esc_url = html.escape(store_url, quote=True)
+        esc_img = html.escape(image_url, quote=True)
+
+        rendered = re.sub(
+            r"<title>.*?</title>",
+            f"<title>{esc_title}</title>",
+            raw_html,
+            count=1,
+            flags=re.DOTALL,
+        )
+        rendered = re.sub(
+            r'<meta\s+name="description"[^>]*>',
+            f'<meta name="description" content="{esc_desc}" />',
+            rendered,
+            count=1,
+            flags=re.DOTALL,
+        )
+        rendered = re.sub(
+            r'<link\s+rel="canonical"[^>]*>',
+            f'<link rel="canonical" href="{esc_url}" />',
+            rendered,
+            count=1,
+        )
+        for prop, val in [
+            ("og:title", esc_title),
+            ("og:description", esc_desc),
+            ("og:url", esc_url),
+            ("og:image", esc_img),
+        ]:
+            rendered = re.sub(
+                rf'<meta\s+property="{re.escape(prop)}"[^>]*>',
+                f'<meta property="{prop}" content="{val}" />',
+                rendered,
+                count=1,
+                flags=re.DOTALL,
+            )
+        for name, val in [
+            ("twitter:title", esc_title),
+            ("twitter:description", esc_desc),
+            ("twitter:image", esc_img),
+        ]:
+            rendered = re.sub(
+                rf'<meta\s+name="{re.escape(name)}"[^>]*>',
+                f'<meta name="{name}" content="{val}" />',
+                rendered,
+                count=1,
+                flags=re.DOTALL,
+            )
+
+        schema = {
+            "@context": "https://schema.org",
+            "@type": "GroceryStore",
+            "name": store.name,
+            "alternateName": store.name_en or store.name,
+            "description": store.description or description,
+            "url": store_url,
+            "image": image_url,
+            "address": {
+                "@type": "PostalAddress",
+                "streetAddress": store.address or store.address_en or "",
+                "addressCountry": "EG",
+            },
+        }
+        if store.latitude is not None and store.longitude is not None:
+            schema["geo"] = {
+                "@type": "GeoCoordinates",
+                "latitude": float(store.latitude),
+                "longitude": float(store.longitude),
+            }
+        if store.review_count:
+            schema["aggregateRating"] = {
+                "@type": "AggregateRating",
+                "ratingValue": float(store.rating),
+                "reviewCount": int(store.review_count),
+            }
+
+        json_ld = json.dumps(schema, ensure_ascii=False).replace("</", "<\\/")
+        schema_tag = f'<script type="application/ld+json" id="gowar-store-ssr-jsonld">{json_ld}</script>\n</head>'
+        rendered = rendered.replace("</head>", schema_tag, 1)
+
+        return HttpResponse(rendered, content_type="text/html; charset=utf-8")
+
+
 class HealthCheckView(APIView):
     permission_classes = [permissions.AllowAny]
     authentication_classes = []
@@ -152,6 +300,8 @@ urlpatterns = [
     path("health/", HealthCheckView.as_view(), name="health-check"),
     path("robots.txt", RobotsTxtView.as_view(), name="robots-txt"),
     path("sitemap.xml", SitemapXmlView.as_view(), name="sitemap-xml"),
+    path("stores/<uuid:store_id>", StoreMetaHtmlView.as_view(), name="store-seo-html"),
+    path("stores/<uuid:store_id>/", StoreMetaHtmlView.as_view(), name="store-seo-html-slash"),
     path("api/v1/", include(api_v1_patterns)),
 ]
 
