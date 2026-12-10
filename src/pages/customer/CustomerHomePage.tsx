@@ -359,12 +359,12 @@ export const CustomerHomePage: React.FC = () => {
             />
           ) : (
             <>
-              {/* Mobile: Horizontal Carousel with 2 cards + peek of 3rd */}
-              <div className="flex md:hidden gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1 -mx-3 px-3">
+              {/* Mobile: Horizontal Carousel with prominent store cards + peek of next */}
+              <div className="flex md:hidden gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1 -mx-3 px-3">
                 {filteredNearby.slice(0, 10).map(({ merchant, distanceKm }) => (
                   <div
                     key={merchant.id}
-                    className="w-[45%] min-w-[160px] max-w-[196px] shrink-0 snap-start"
+                    className="w-[62%] min-w-[220px] max-w-[260px] shrink-0 snap-start"
                   >
                     <StoreCard
                       merchant={merchant}

@@ -54,7 +54,7 @@ export const StoreCard: React.FC<StoreCardProps> = ({
         to={`/stores/${merchant.id}`}
         className="group bg-white rounded-2xl border border-[#EAE6E1] hover:border-[#1B8E53] shadow-2xs hover:shadow-md transition-all overflow-hidden flex flex-col h-full"
       >
-        <div className="relative h-28 overflow-hidden bg-[#FAF9F7]">
+        <div className="relative h-36 overflow-hidden bg-[#FAF9F7]">
           <SafeImage
             src={merchant.coverImage}
             alt={storeName}
@@ -93,13 +93,13 @@ export const StoreCard: React.FC<StoreCardProps> = ({
           </button>
         </div>
 
-        <div className="p-2.5 flex-1 flex flex-col justify-between gap-1.5 text-center">
-          <div className="space-y-0.5">
-            <h3 className="text-xs sm:text-sm font-extrabold text-[#1C1917] truncate">
+        <div className="p-3 flex-1 flex flex-col justify-between gap-2 text-center">
+          <div className="space-y-1">
+            <h3 className="text-sm font-extrabold text-[#1C1917] truncate">
               {storeName}
             </h3>
-            <p className="text-[10px] text-[#6E6A66] flex items-center justify-center gap-1 truncate">
-              <MapPin className="w-3 h-3 text-[#1B8E53] shrink-0" />
+            <p className="text-[11px] text-[#6E6A66] flex items-center justify-center gap-1 truncate">
+              <MapPin className="w-3.5 h-3.5 text-[#1B8E53] shrink-0" />
               <span>
                 {formatDistanceShort(distanceKm, language)} •{' '}
                 {merchant.delivery.deliveryTimeMin} {t('دقيقة', 'min')}
@@ -108,7 +108,7 @@ export const StoreCard: React.FC<StoreCardProps> = ({
           </div>
 
           <span
-            className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold mx-auto ${
+            className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[11px] font-bold mx-auto ${
               isFreeDelivery
                 ? 'bg-[#E6F5EC] text-[#1B8E53]'
                 : availability.isDeliverable
