@@ -29,6 +29,7 @@ import {
 } from '../../services/locationService';
 import { scoreSmartMatch } from '../../services/smartSearch';
 import { formatEGP } from '../../utils/i18n';
+import { usePageSeo } from '../../utils/seo';
 
 const QUICK_TERMS_AR = ['لبن', 'بيض', 'جبنة', 'أرز', 'عيش', 'زيت', 'شيبسي', 'مناديل'];
 const QUICK_TERMS_EN = ['Milk', 'Eggs', 'Cheese', 'Rice', 'Bread', 'Oil', 'Chips', 'Detergent'];
@@ -67,6 +68,18 @@ export const StoresPage: React.FC = () => {
   const [activeFilter, setActiveFilter] = useState<SimpleFilter>('nearest');
   const [viewMode, setViewMode] = useState<'list' | 'map'>(initialView);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
+
+  usePageSeo({
+    title: t(
+      'المحلات القريبة منك | سوبر ماركت وبقالة | جوار (Gowar)',
+      'Nearby Supermarkets & Grocery Stores | Gowar'
+    ),
+    description: t(
+      'تصفح كل محلات السوبر ماركت والبقالة والمخابز القريبة من موقعك على جوار، واعرف المسافة وسعر التوصيل واطلب أونلاين فوراً.',
+      'Browse nearby supermarkets, grocery stores, and bakeries on Gowar with live distance and delivery fees.'
+    ),
+    canonicalPath: '/stores',
+  });
 
   const sortMode: NearbySortMode = activeFilter === 'lowest_fee' ? 'lowest_fee' : 'nearest';
 

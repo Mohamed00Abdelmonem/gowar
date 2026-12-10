@@ -20,6 +20,7 @@ import {
 } from '../../services/locationService';
 import { formatEGP, getStoreTypeLabel } from '../../utils/i18n';
 import { scoreSmartMatch } from '../../services/smartSearch';
+import { usePageSeo } from '../../utils/seo';
 
 export const StoreDetailsPage: React.FC = () => {
   const { storeId } = useParams();
@@ -39,6 +40,60 @@ export const StoreDetailsPage: React.FC = () => {
   const [locationModalOpen, setLocationModalOpen] = useState(false);
 
   const store = merchants.find((m) => m.id === storeId);
+
+  const storeSeoTitle = store
+    ? t(
+        `${store.nameAr} | اطلب أونلاين من جوار (Gowar)`,
+        `${store.nameEn} | Order Online on Gowar`
+      )
+    : t('المحل غير موجود | جوار', 'Store Not Found | Gowar');
+
+  const storeSeoDescription = store
+    ? t(
+        `اطلب كل احتياجاتك من ${store.nameAr} (${store.addressAr}) عبر جوار. تصفح المنتجات والأسعار واطلب توصيل سريع لباب بيتك.`,
+        `Order groceries and daily essentials from ${store.nameEn} (${store.addressEn}) on Gowar.`
+      )
+    : t('تصفح المحلات القريبة منك على جوار.', 'Browse nearby stores on Gowar.');
+
+  const storeJsonLd = useMemo(() => {
+    if (!store) return null;
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'GroceryStore',
+      name: store.nameAr,
+      alternateName: store.nameEn,
+      description: store.descriptionAr || store.descriptionEn || storeSeoDescription,
+      url: `https://gowar.shop/stores/${store.id}`,
+      image: store.coverImage || store.logo || 'https://gowar.shop/pwa-512x512.png',
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: store.addressAr || store.addressEn,
+        addressCountry: 'EG',
+      },
+      geo: {
+        '@type': 'GeoCoordinates',
+        latitude: store.coordinates.lat,
+        longitude: store.coordinates.lng,
+      },
+      ...(store.reviewCount > 0
+        ? {
+            aggregateRating: {
+              '@type': 'AggregateRating',
+              ratingValue: store.rating,
+              reviewCount: store.reviewCount,
+            },
+          }
+        : {}),
+    };
+  }, [store, storeSeoDescription]);
+
+  usePageSeo({
+    title: storeSeoTitle,
+    description: storeSeoDescription,
+    canonicalPath: store ? `/stores/${store.id}` : '/stores',
+    image: store?.coverImage || store?.logo,
+    jsonLd: storeJsonLd,
+  });
 
   const storeProducts = useMemo(
     () => products.filter((p) => p.merchantId === storeId),

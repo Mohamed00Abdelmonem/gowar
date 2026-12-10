@@ -1,9 +1,12 @@
 import logging
+from xml.sax.saxutils import escape as xml_escape
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.db import connection
+from django.http import HttpResponse
 from django.urls import include, path
+from django.views import View
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularRedocView,
@@ -21,6 +24,65 @@ from apps.promotions import urls as promotions_urls
 from apps.stores import urls as stores_urls
 
 logger = logging.getLogger(__name__)
+
+
+class RobotsTxtView(View):
+    def get(self, request):
+        base_url = request.build_absolute_uri("/").rstrip("/")
+        lines = [
+            "User-agent: *",
+            "Allow: /",
+            "Disallow: /admin/",
+            "Disallow: /merchant/",
+            "Disallow: /delivery/",
+            "Disallow: /api/",
+            "Disallow: /django-admin/",
+            f"Sitemap: {base_url}/sitemap.xml",
+        ]
+        return HttpResponse("\n".join(lines) + "\n", content_type="text/plain; charset=utf-8")
+
+
+class SitemapXmlView(View):
+    def get(self, request):
+        from apps.stores.models import Store, StoreStatus
+
+        base_url = request.build_absolute_uri("/").rstrip("/")
+        urls = [
+            {"loc": f"{base_url}/", "changefreq": "daily", "priority": "1.0", "lastmod": ""},
+            {"loc": f"{base_url}/stores", "changefreq": "hourly", "priority": "0.9", "lastmod": ""},
+        ]
+
+        approved_stores = Store.objects.filter(status=StoreStatus.APPROVED).only("id", "updated_at")
+        for store in approved_stores:
+            lastmod = store.updated_at.date().isoformat() if store.updated_at else ""
+            urls.append(
+                {
+                    "loc": f"{base_url}/stores/{store.id}",
+                    "changefreq": "daily",
+                    "priority": "0.85",
+                    "lastmod": lastmod,
+                }
+            )
+
+        items_xml = []
+        for entry in urls:
+            lastmod_tag = f"<lastmod>{xml_escape(entry['lastmod'])}</lastmod>" if entry["lastmod"] else ""
+            items_xml.append(
+                f"  <url>"
+                f"<loc>{xml_escape(entry['loc'])}</loc>"
+                f"{lastmod_tag}"
+                f"<changefreq>{entry['changefreq']}</changefreq>"
+                f"<priority>{entry['priority']}</priority>"
+                f"</url>"
+            )
+
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "\n".join(items_xml)
+            + "\n</urlset>\n"
+        )
+        return HttpResponse(xml, content_type="application/xml; charset=utf-8")
 
 
 class HealthCheckView(APIView):
@@ -86,6 +148,8 @@ api_v1_patterns = [
 urlpatterns = [
     path("django-admin/", admin.site.urls),
     path("health/", HealthCheckView.as_view(), name="health-check"),
+    path("robots.txt", RobotsTxtView.as_view(), name="robots-txt"),
+    path("sitemap.xml", SitemapXmlView.as_view(), name="sitemap-xml"),
     path("api/v1/", include(api_v1_patterns)),
 ]
 

@@ -19,6 +19,7 @@ import { RadiusControl } from '../../components/location/RadiusControl';
 import { PromoBannerCarousel } from '../../components/promotions/PromoBannerCarousel';
 import { filterNearbyStores } from '../../services/locationService';
 import { PRODUCT_IMAGES } from '../../utils/visuals';
+import { usePageSeo } from '../../utils/seo';
 import promoBannerImg from '../../assets/promo-banner.jpg';
 
 const SEARCH_SUGGESTIONS = [
@@ -70,6 +71,18 @@ export const CustomerHomePage: React.FC = () => {
   >('all');
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
   const navigate = useNavigate();
+
+  usePageSeo({
+    title: t(
+      'جوار | سوبر ماركت قريب منك وتوصيل طلبات البيت (Gowar)',
+      'Gowar | Nearby Supermarkets & Local Grocery Delivery'
+    ),
+    description: t(
+      'اطلب احتياجات البيت اليومية من أقرب سوبر ماركت وبقالة ومخبز حواليك عبر جوار. قارن الأسعار والمسافة واطلب مباشرة من المحل لباب بيتك.',
+      'Order daily groceries from nearby neighborhood supermarkets, grocery stores, and bakeries with Gowar.'
+    ),
+    canonicalPath: '/',
+  });
 
   const approvedMerchants = useMemo(
     () => merchants.filter((m) => m.status === 'approved'),
