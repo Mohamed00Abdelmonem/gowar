@@ -148,7 +148,7 @@ class StoreMetaHtmlView(View):
                 else f"{base_url}{'' if raw_image.startswith('/') else '/'}{raw_image}"
             )
         else:
-            image_url = f"{base_url}/pwa-512x512.png"
+            image_url = f"{base_url}/og-cover.jpg"
 
         esc_title = html.escape(title, quote=True)
         esc_desc = html.escape(description, quote=True)

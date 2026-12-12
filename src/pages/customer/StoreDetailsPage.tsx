@@ -76,7 +76,7 @@ export const StoreDetailsPage: React.FC = () => {
       alternateName: store.nameEn,
       description: store.descriptionAr || store.descriptionEn || storeSeoDescription,
       url: `https://gowar.shop/stores/${store.id}`,
-      image: store.coverImage || store.logo || 'https://gowar.shop/pwa-512x512.png',
+      image: store.coverImage || store.logo || 'https://gowar.shop/og-cover.jpg',
       address: {
         '@type': 'PostalAddress',
         streetAddress: store.addressAr || store.addressEn,

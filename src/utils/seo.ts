@@ -56,7 +56,7 @@ export function usePageSeo({
       ? image.startsWith('http')
         ? image
         : `${SITE_ORIGIN}${image.startsWith('/') ? '' : '/'}${image}`
-      : `${SITE_ORIGIN}/pwa-512x512.png`;
+      : `${SITE_ORIGIN}/og-cover.jpg`;
 
     document.title = title;
     upsertMeta('name', 'description', description);
