@@ -6,6 +6,7 @@ interface PageSeoOptions {
   canonicalPath?: string;
   image?: string;
   jsonLd?: Record<string, unknown> | null;
+  enabled?: boolean;
 }
 
 const SITE_ORIGIN = 'https://gowar.shop';
@@ -42,11 +43,12 @@ export function usePageSeo({
   canonicalPath = '/',
   image,
   jsonLd,
+  enabled = true,
 }: PageSeoOptions): void {
   const serializedJsonLd = jsonLd ? JSON.stringify(jsonLd) : '';
 
   useEffect(() => {
-    if (typeof document === 'undefined') return;
+    if (!enabled || typeof document === 'undefined') return;
 
     const cleanPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
     const canonicalUrl = `${SITE_ORIGIN}${cleanPath}`;
@@ -82,5 +84,5 @@ export function usePageSeo({
     } else if (scriptEl) {
       scriptEl.remove();
     }
-  }, [title, description, canonicalPath, image, serializedJsonLd]);
+  }, [enabled, title, description, canonicalPath, image, serializedJsonLd]);
 }

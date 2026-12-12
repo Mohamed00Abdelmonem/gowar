@@ -105,6 +105,7 @@ export const StoreDetailsPage: React.FC = () => {
     canonicalPath: store ? `/stores/${store.id}` : '/stores',
     image: store?.coverImage || store?.logo,
     jsonLd: storeJsonLd,
+    enabled: Boolean(store) || merchants.length > 0,
   });
 
   const storeProducts = useMemo(
@@ -137,6 +138,20 @@ export const StoreDetailsPage: React.FC = () => {
   const BackArrow = language === 'ar' ? ArrowRight : ArrowLeft;
 
   if (!store) {
+    if (merchants.length === 0) {
+      return (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6 animate-pulse">
+          <div className="h-48 sm:h-64 rounded-2xl bg-[#EFECE6]" />
+          <div className="h-12 w-64 rounded-xl bg-[#EFECE6]" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-56 rounded-2xl bg-[#EFECE6]" />
+            ))}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="max-w-4xl mx-auto px-4 py-12">
         <EmptyState
