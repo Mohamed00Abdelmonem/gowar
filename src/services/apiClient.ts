@@ -216,6 +216,24 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
   skipAuth?: boolean;
   retryOn401?: boolean;
+  retryOnNetworkError?: boolean;
+}
+
+function waitWithSignal(ms: number, signal?: AbortSignal | null): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('The operation was aborted.', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 function formatFieldErrors(errorsObj: unknown): string | null {
@@ -267,7 +285,15 @@ export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {}
 ): Promise<T> {
-  const { body, skipAuth = false, retryOn401 = true, headers, ...rest } = options;
+  const {
+    body,
+    skipAuth = false,
+    retryOn401 = true,
+    retryOnNetworkError = true,
+    headers,
+    ...rest
+  } = options;
+  const method = (rest.method ?? 'GET').toUpperCase();
   const url = `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
 
   const reqHeaders = new Headers(headers);
@@ -300,6 +326,11 @@ export async function apiRequest<T>(
       (err instanceof Error && err.name === 'AbortError')
     ) {
       throw err;
+    }
+    // Retry once on transient network/DNS blips for idempotent GET requests
+    if (retryOnNetworkError && method === 'GET' && !rest.signal?.aborted) {
+      await waitWithSignal(350, rest.signal);
+      return apiRequest<T>(path, { ...options, retryOnNetworkError: false });
     }
     throw new ApiClientError(
       'في مشكلة في الاتصال بالإنترنت. راجع اتصالك وحاول تاني.',
