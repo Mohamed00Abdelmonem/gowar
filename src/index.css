@@ -253,23 +253,23 @@
 @keyframes gowar-curtain-pull {
   0% {
     opacity: 0.96;
-    transform: translate3d(0, 68vh, 0);
+    transform: translate3d(0, 15vh, 0);
   }
   14% {
     opacity: 1;
-    transform: translate3d(0, 70vh, 0);
+    transform: translate3d(0, 16vh, 0);
   }
   38% {
     opacity: 1;
-    transform: translate3d(0, 68vh, 0);
+    transform: translate3d(0, 15vh, 0);
   }
   66% {
     opacity: 1;
-    transform: translate3d(0, 22vh, 0);
+    transform: translate3d(0, 5vh, 0);
   }
   86% {
     opacity: 1;
-    transform: translate3d(0, -4px, 0);
+    transform: translate3d(0, -3px, 0);
   }
   92%, 100% {
     opacity: 1;
