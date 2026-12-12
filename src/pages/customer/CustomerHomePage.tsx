@@ -56,12 +56,12 @@ export const CustomerHomePage: React.FC = () => {
 
   usePageSeo({
     title: t(
-      'جوار | سوبر ماركت قريب منك وتوصيل طلبات البيت (Gowar)',
-      'Gowar | Nearby Supermarkets & Local Grocery Delivery'
+      'جوار | سوبرماركت وسوبر ماركت قريب منك وتوصيل طلبات البيت (Gowar Supermarket)',
+      'Gowar Supermarket | Supermarket Near Me & Local Grocery Delivery'
     ),
     description: t(
-      'اطلب احتياجات البيت اليومية من أقرب سوبر ماركت وبقالة ومخبز حواليك عبر جوار. قارن الأسعار والمسافة واطلب مباشرة من المحل لباب بيتك.',
-      'Order daily groceries from nearby neighborhood supermarkets, grocery stores, and bakeries with Gowar.'
+      'جوار (Gowar Supermarket) — أقرب سوبرماركت وسوبر ماركت قريب منك (Supermarket near me). اطلب احتياجات البيت اليومية من أقرب سوبرماركت وبقالة ومخبز حواليك بتوصيل سريع لباب بيتك.',
+      'Find a supermarket near you with Gowar Supermarket. Order daily groceries from nearby supermarkets, grocery stores, and bakeries.'
     ),
     canonicalPath: '/',
   });

@@ -71,12 +71,12 @@ export const StoresPage: React.FC = () => {
 
   usePageSeo({
     title: t(
-      'المحلات القريبة منك | سوبر ماركت وبقالة | جوار (Gowar)',
-      'Nearby Supermarkets & Grocery Stores | Gowar'
+      'المحلات القريبة منك | سوبرماركت وسوبر ماركت قريب مني | جوار (Gowar Supermarket)',
+      'Supermarket Near Me | Nearby Supermarkets & Grocery Stores | Gowar'
     ),
     description: t(
-      'تصفح كل محلات السوبر ماركت والبقالة والمخابز القريبة من موقعك على جوار، واعرف المسافة وسعر التوصيل واطلب أونلاين فوراً.',
-      'Browse nearby supermarkets, grocery stores, and bakeries on Gowar with live distance and delivery fees.'
+      'تصفح كل محلات السوبرماركت والسوبر ماركت والبقالة والمخابز القريبة من موقعك (Supermarket near me) على جوار، واعرف المسافة وسعر التوصيل واطلب أونلاين فوراً.',
+      'Browse a supermarket near you on Gowar with live distance, delivery fees, and instant online ordering.'
     ),
     canonicalPath: '/stores',
   });
